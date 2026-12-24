@@ -4,82 +4,23 @@ const trigger=document.createElement('button');
 trigger.textContent='♫ Resonance';
 trigger.style='background:#201b19;color:#ffbf90;border:1px solid #75543c;border-radius:20px;padding:9px;cursor:pointer';
 
-// Keep the player outside the floating launcher's stacking context. Native
-// modal dialogs occupy the browser top layer above themed ST drawers.
-const panel = document.createElement('dialog');
-panel.id = 'resonance-player';
-panel.setAttribute('aria-label', 'Resonance player');
-panel.style.cssText = `
-    position:fixed!important;inset:0!important;margin:0!important;
-    padding:0!important;border:none!important;border-radius:0!important;
-    width:100%!important;height:100vh!important;height:100dvh!important;
-    max-width:none!important;max-height:none!important;
-    background:#101111!important;overflow:hidden!important;
-    z-index:2147483647!important;box-sizing:border-box!important;
-    visibility:visible!important;opacity:1!important;transform:none!important;
-`;
-panel.style.setProperty('display','none','important');
-const frame = document.createElement('iframe');
-frame.title = 'Resonance';
-frame.style.cssText = `
-    display:block!important;position:static!important;min-height:0!important;
-    flex:1 1 0%!important;width:100%!important;max-width:none!important;
-    border:0!important;background:#101111!important;visibility:visible!important;
-`;
-const minimize = document.createElement('button');
-minimize.type='button';
-minimize.textContent='↓ Minimize Resonance';
-minimize.style.cssText='background:#201b19;color:white;border:none;width:100%;min-height:44px;flex:none;cursor:pointer;padding-top:env(safe-area-inset-top)';
-const notice=document.createElement('div');
-notice.style.cssText='padding:16px;color:white;background:#201b19;text-align:center';
-const retry=document.createElement('button');
-retry.textContent='Retry';
-retry.type='button';
-retry.style.cssText='margin-left:12px;color:#ffbf90;background:transparent;cursor:pointer';
-let timer;
-function fail(){
-    clearTimeout(timer);
-    notice.textContent='Resonance could not display the player. ';
-    notice.append(retry);
-    notice.hidden=false;
-}
-function loadPlayer(){
-    clearTimeout(timer);
-    notice.textContent='Loading Resonance…';
-    notice.hidden=false;
-    timer=setTimeout(fail,15000);
-    frame.src=new URL('./index.html',import.meta.url).href;
-}
-frame.addEventListener('load',()=>{
-    if(!frame.hasAttribute('src')) return;
+
+let player;
+trigger.type='button';
+trigger.onclick=()=>launch();
+async function launch(title){
+    trigger.disabled=true;
     try {
-        if(frame.contentWindow.location.href==='about:blank') return;
-        if(!frame.contentDocument?.querySelector('main section, main h1, main .split, main #lines')) return fail();
-        clearTimeout(timer);
-        notice.hidden=true;
-    } catch { fail(); }
-});
-frame.addEventListener('error',fail);
-retry.onclick=loadPlayer;
-function hidePanel(){
-    panel.style.setProperty('display','none','important');
-    trigger.hidden=false;
-}
-panel.addEventListener('close',()=>{if(!panel.open) hidePanel()});
-minimize.onclick=()=>{
-    if(panel.open) panel.close();
-    hidePanel();
+        player ??= (await import('./player.js')).createPlayer(() => {trigger.hidden=false;});
+        player.open(title);
+        trigger.hidden=true;
+    } catch(error) {
+        console.error('Resonance',error);
+        globalThis.toastr?.error('Cannot open Resonance: '+error.message);
+    } finally {trigger.disabled=false}
 };
-trigger.onclick=()=>{
-    if(!panel.open && typeof panel.showModal==='function') panel.showModal();
-    panel.style.setProperty('display','flex','important');
-    panel.style.setProperty('flex-direction','column','important');
-    trigger.hidden=true;
-    if(!frame.hasAttribute('src')) loadPlayer();
-};
-panel.append(minimize,notice,frame);
 root.append(trigger);
-document.body.append(root,panel);
+document.body.append(root);
 function mountResonance() {
     const wand = document.getElementById('extensionsMenu');
     const settings = document.getElementById('extensions_settings');
@@ -128,3 +69,29 @@ if (!mountResonance()) {
     observer.observe(document.body, { childList: true, subtree: true });
     setTimeout(() => observer.disconnect(), 60000);
 }
+
+// Keep the text marker intact for the narrator. Buttons are local UI only.
+function decorateMessages(){
+    for (const message of document.querySelectorAll('#chat .mes_text')) {
+        const titles = [...message.textContent.matchAll(/\[Resonance:\s*Afterimage\s*—\s*([^\]\n]{1,200})\]/gi)].map(m=>m[1].trim());
+        const existing = [...message.querySelectorAll('.resonance-open-track')];
+        if (existing.length===titles.length && existing.every((b,n)=>b.dataset.track===titles[n])) continue;
+        existing.forEach(b=>b.remove());
+        for(const title of titles){
+            const button=document.createElement('button');
+            button.type='button';
+            button.dataset.track=title;
+            button.textContent='♫  '+title;
+            button.className='menu_button resonance-open-track';
+            button.style.cssText='width:fit-content;max-width:100%;margin:8px 0;padding:10px 16px;border-radius:22px;white-space:normal;background:#201914;color:#ffbf90';
+            button.onclick=()=>launch(title);
+            message.append(button);
+        }
+    }
+}
+const ctx=globalThis.SillyTavern?.getContext();
+for (const name of ['APP_READY','CHAT_CHANGED','USER_MESSAGE_RENDERED','CHARACTER_MESSAGE_RENDERED','MESSAGE_SWIPED','MESSAGE_UPDATED']){
+    const event=ctx?.event_types?.[name];
+    if(event) ctx.eventSource.on(event,()=>requestAnimationFrame(decorateMessages));
+}
+decorateMessages();

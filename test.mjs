@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {createPlayer} from './player.js'
+import {requestText} from './commentary.js'
+const files=new Map(),notes=new Map()
+let ui, resolveDraft, sent
+globalThis.indexedDB={open(){
+ const result={transaction(){
+  let tx={objectStore:()=>({
+   getAll:()=>({result:[...files.values()]}),
+   put:o=>{files.set(o.v,o);return {}},
+   delete:v=>{files.delete(v);return {}}
+  })}
+  queueMicrotask(()=>tx.oncomplete());return tx
+ }}
+ const r={result};queueMicrotask(()=>r.onsuccess());return r
+}}
+globalThis.localStorage={getItem:k=>notes.get(k),setItem:(k,v)=>notes.set(k,v)}
+globalThis.SillyTavern={getContext:()=>({
+ extensionSettings:{connectionManager:{profiles:[{id:'mock',name:'Demo'}]}},
+ ConnectionManagerRequestService:{sendRequest:(id,m)=>{sent=JSON.stringify(m);return new Promise(resolve=>resolveDraft=resolve)}}
+})}
+globalThis.confirm=()=>true
+class El{
+ constructor(){this.map={};this.value='';this.innerHTML='';this.paused=true;this.currentTime=0;this.duration=123}
+ addEventListener(k,f){this[k]=f}
+ scrollTo(){} scrollIntoView(){} append(){} showModal(){}
+ attachShadow(){ui=new El;ui.map={};return ui}
+ querySelector(s){return this.map[s]??=new El}
+ getElementById(id){if(['mini','clock','titlebar','seek','art','play','toast'].includes(id)||this.querySelector('main').innerHTML.replaceAll('"','').includes('id='+id))return this.querySelector('#'+id);return null}
+ querySelectorAll(){return []}
+ load(){this.onloadedmetadata?.()}
+ removeAttribute(){this.src=''}
+ getAttribute(){return this.src}
+ play(){this.paused=false;return Promise.resolve()}
+ pause(){this.paused=true}
+}
+globalThis.document={body:new El,createElement:()=>new El}
+const click=action=>ui.click({target:{closest:()=>({dataset:{action}})}})
+const tick=()=>new Promise(r=>setImmediate(r))
+const html=()=>ui.querySelector('main').innerHTML
+const get=id=>ui.getElementById(id)
+createPlayer(()=>{}).open()
+await tick()
+for(let p of ['Home','Artist','Album','Player','Notes','Lyrics','Studio']){click("go('"+p+"')");assert(html().length>80)}
+const base=process.env.SAMPLER_DIR
+const catalog=(await import('./catalog.js')).default
+const input=!base?catalog.map(s=>new File(['mock bytes'],s.file)):fs.readdirSync(base,{recursive:true}).filter(f=>f.endsWith('.mp3')).map(f=>new File([fs.readFileSync(base+f)],f.split('/').pop()))
+await get('audioFiles').onchange({target:{files:input}})
+assert.equal(files.size,16)
+createPlayer(()=>{}).open();await tick()
+click("go('Studio')");assert.match(html(),/Ready to play · 16/)
+click("pick(4,'Player',true)");assert.equal(ui.querySelector('audio').paused,false)
+click("go('Lyrics')");get('words').value='[00:02.11]TEST\n\n[Verse]\nSecond'
+click('saveLyrics()');assert(html().includes('TEST\n\n[Verse]\nSecond'));assert(!html().includes('00:02'))
+click("go('Notes')");click('edition')
+get('note').value='CONFIDENTIAL';click('storeNote()')
+const d=JSON.parse(notes.get('resonance01'))
+const song=Object.values(d).find(s=>s.priv)
+assert(song)
+song.form.profile='mock';song.form.audience='Private'
+notes.set('resonance01',JSON.stringify(d))
+createPlayer(()=>{});await tick();click("go('Notes')");click('edition')
+const job=click('generate');assert(!sent.includes('CONFIDENTIAL'));assert(!sent.includes('TEST'))
+click("pick(1,'Notes')");resolveDraft({content:'UNPUBLISHED'});await job
+assert(!html().includes('UNPUBLISHED'))
+click("pick(4,'Notes')");assert(html().includes('UNPUBLISHED'))
+click('approve');assert(html().includes('UNPUBLISHED'))
+click('edition');assert(!html().includes('UNPUBLISHED'));assert(!html().includes('CONFIDENTIAL'))
+click("go('Lyrics')");click('annotate');click('line:0');assert(html().includes('value="TEST"'))
+click('reject')
+click("go('Player')")
+const composer={value:'draft',dispatchEvent(){},focus(){}}
+document.getElementById=()=>composer
+ui.querySelector('dialog').close=()=>{}
+click('share')
+assert.equal(composer.value,'draft\n[Resonance: Afterimage — Body Language]')
+console.log('PASS: screens, import and reload, playback dispatch, lyrics, private notes, scoped request, draft routing and approval')
+process.exit(0)
