@@ -17,13 +17,13 @@ function go(p){page=p;edit=false;draw();scrollTo(0,0)}
 function pick(i,p,play=false){if(k!==i){a.pause();a.removeAttribute('src');a.load();k=i;cur=0}if(p)go(p);else draw();if(play)start()}
 function start(){if(!song().src){go('Studio');return msg('Load your sampler MP3s first.')}if(!a.getAttribute('src'))a.src=song().src;a.play().catch(e=>{if(e.name!='AbortError')msg('Audio unavailable. Check the imported files.')})}
 function toggle(){a.paused?start():a.pause()}
-function step(n){pick((k+n+T.length)%T.length,null,true)}
+function step(n){for(let j=1;j<=T.length;j++){let i=(k+n*j+T.length)%T.length;if(T[i].src){if(i===k)a.currentTime=0;return pick(i,null,true)}}go('Studio')}
 a.onended=()=>step(1);a.onplay=a.onpause=()=>{$('play').textContent=a.paused?'▶':'Ⅱ';if($('big'))$('big').textContent=a.paused?'▶ Play':'Ⅱ Pause'}
 $('seek').oninput=e=>{if(a.duration)a.currentTime=a.duration*e.target.value/1000}
 let last=-1
 a.ontimeupdate=()=>{$('clock').textContent=time(a.currentTime)+' / '+(a.duration?time(a.duration):song().m);$('seek').value=a.duration?a.currentTime/a.duration*1000:0;if($('lines')&&!edit){let j=data().times.findLastIndex(t=>t!=null&&t<=a.currentTime);if(j!==last){last=j;show(j)}}}
 function show(j){document.querySelectorAll('.line').forEach((b,i)=>b.classList.toggle('on',i===j));let b=$('l'+j);if(b)$('lines').scrollTop=b.offsetTop-$('lines').offsetTop-90}
-function rows(ids){return ids.map(i=>'<div class=row><button class="flex grow '+(i===k?'on':'')+'" onclick="pick('+i+',null,true)"><img src="'+T[i].img+'"><span>'+esc(T[i].t)+'</span></button><small>'+T[i].m+'</small>'+B('Notes',"pick("+i+",'Notes')",'')+'</div>').join('')}
+function rows(ids){return ids.map(i=>'<div class=row><button class="flex grow '+(i===k?'on':'')+'" onclick="pick('+i+',null,true)"><img src="'+T[i].img+'"><span>'+(T[i].src?'▶　':'')+esc(T[i].t)+'</span></button><small>'+T[i].m+'</small>'+B('Notes',"pick("+i+",'Notes')",'')+'</div>').join('')}
 let ids=()=>T.map((_,i)=>i),album=()=>'<h2>Main set</h2>'+rows(ids().slice(0,11))+'<h2>Bonus recordings</h2>'+rows(ids().slice(11,16))+(T.length>16?'<h2>Imports</h2>'+rows(ids().slice(16)):'')
 function grid(arr){return '<div class=grid>'+arr.map(i=>B('<img src="'+T[i].img+'"><b>'+T[i].t+'</b><small>'+T[i].m+' · Afterimage</small>',"pick("+i+",'Player',true)",'')).join('')+'</div>'}
 
@@ -38,16 +38,76 @@ if(page=='Album')h=hero(1,'Afterimage　/　Vol. 03','Listener Sampler','A ficti
 if(page=='Artist')h=hero(8,'Atlanta, GA　/　Alternative metal','Afterimage','Four musicians. R&B vocals, synths and heavy breakdowns.',listen+btn('Discography','Album'))+'<article><em>In the studio</em><blockquote>Malachi Buchanan</blockquote><p>Lead vocals · Rhythm guitar · Lyrics · Production</p>Before the Atlanta sessions, there was a South Carolina church choir. Listen for that history in the vocal runs and the biblical imagery.</article><h2>Three songs, two sides</h2>'+rows([4,11,8,12,1,14])
 if(page=='Player')h='<div class=split>'+cover+'<div><em>Now playing　/　'+s.m+'</em><h1>'+t+'</h1><p>Afterimage　·　'+(k<11?'Main set':k<16?'Bonus recordings':'Imported')+'</p><div class=tools>'+play+btn('Lyrics','Lyrics')+btn('Liner notes','Notes')+'</div></div></div>'+(related.length?'<h2>Compare recordings</h2>'+rows(related):'')+'<h2>Up next</h2>'+rows([1,2,3].map(n=>(k+n)%T.length))
 if(page=='Notes')h='<em>Digital booklet　/　'+String(k+1).padStart(2,'0')+'</em><div class=tools>'+choose+B(mode?'View public edition':'Open director’s edition','mode=!mode;draw()')+'</div><div class=split>'+cover+'<div><h1>'+t+'</h1><p>Afterimage　·　'+s.m+'</p><div class=tools>'+play+btn('Lyrics','Lyrics')+'</div><blockquote>'+({4:'Two strangers leave the dance floor. Where does the song leave them?',11:'What does the second take give away about that night?',2:'What happens to a prayer when the god who hears it is dying?',8:'Listen for what survives the move from studio to stage.',1:'Three takes made the archive. Which one tells the most convincing story?'}[k]||'What catches your ear on a second listen?')+'</blockquote><em>Listening prompt</em></div></div><article><em>'+(mode?'Director’s notes · local':'Listener notes')+'</em><p>'+esc(d[mode?'priv':'pub']||'')+'</p><textarea id=note placeholder="Add commentary, credits or an annotation…"></textarea><div class=tools>'+B('Save note','storeNote()','hot')+B('Insert timestamp','markNote()')+'</div></article><small>Original file · '+esc(s.v)+'</small>'+(related.length?'<h2>Compare recordings</h2>'+rows(related):'')
-if(page=='Studio')h='<em>Creator studio</em><h1>Recordings</h1><p>Choose one or more Afterimage MP3s. Sampler filenames match their existing slots. Other files join the queue for this session.</p><label class=hot>＋ Import audio<input type=file multiple accept="audio/*" onchange="add(this.files)"></label><h2>Track editor</h2>'+choose+'<div class=tools>'+btn('Sync lyrics','Lyrics')+btn('Edit booklet','Notes')+'</div><small>Lyrics and notes save in this browser. Export a backup before switching devices.</small><div class=tools>'+B('Export notes & lyrics','download(JSON.stringify(D),&quot;Resonance.json&quot;)')+'</div>'+album()
+if(page=='Studio')h='<em>Creator studio</em><h1>Recordings</h1>'+importPanel()+'<h2>Track editor</h2>'+choose+'<div class=tools>'+btn('Sync lyrics','Lyrics')+btn('Edit booklet','Notes')+'</div><small>Lyrics and notes save in this browser. Export a backup before switching devices.</small><div class=tools>'+B('Export notes & lyrics','download(JSON.stringify(D),&quot;Resonance.json&quot;)')+'</div>'+album()
 if(page=='Lyrics')h='<div class=tools>'+choose+play+'</div><em>Lyric studio　/　'+s.m+'</em>'+(d.lines.length?'<div id=lines>'+d.lines.map((l,i)=>'<button id=l'+i+' class=line onclick="line('+i+')"><small>'+(d.times[i]!=null?stamp(d.times[i]):'—')+'</small>'+esc(l)+'</button>').join('')+'</div><div class=tools>'+B(edit?'Finish':'Sync lines','syncMode()')+(edit?B('Tap next line','tap()','hot')+B('Undo','undo()')+B('−100 ms','shift(-.1)')+B('+100 ms','shift(.1)'):'')+B('Export LRC','exportLrc()')+'</div>':'<h2>Add your lyrics</h2>')+'<details '+(!d.lines.length?'open':'')+'><summary>Paste or import lyrics</summary><textarea id=words placeholder="One line per phrase, or paste timed LRC"></textarea><div class=tools><label class=pill>TXT / LRC<input type=file accept=".txt,.lrc" onchange="this.files[0].text().then(v=>$(\'words\').value=v)"></label>'+B('Apply lyrics','apply()','hot')+'</div></details><p>In sync mode, play the recording and tap as each line starts, or press Space. Select a line to retime it. Fine adjustments affect the last stamped line.</p>'
 main.innerHTML=h
+if($('audioFiles'))$('audioFiles').onchange=e=>importAudio(e.target)
 if($('note'))$('note').value=d[mode?'priv':'pub']||''
 if($('words'))$('words').value=lrc()
 if(edit)show(cur);a.ontimeupdate()
 }
 function storeNote(){data()[mode?'priv':'pub']=$('note').value;save();draw()}
 function markNote(){$('note').value+='\n'+stamp(a.currentTime)+' ';$('note').focus()}
-function add(fs){for(let f of fs){let item=T.find(x=>x.src?.endsWith('/'+f.name)||x.v===f.name||f.name===x.file);if(!item){item={v:f.name,t:f.name.replace(/\.[^.]+$/,''),m:'—',img:T[4].img};T.push(item)}item.src=URL.createObjectURL(f);if(item===song())a.src=item.src}draw();msg(fs.length+' files loaded')}
+let importing=false,report=''
+function importPanel(){
+ const ready=ids().filter(i=>T[i].src)
+ return '<p>Choose MP3s from Files. Audio stays on this device until you refresh.</p><input id="audioFiles" aria-label="Choose MP3 files" type="file" multiple style="display:block;width:100%;padding:14px 4px;font-size:16px" '+(importing?'disabled':'')+'><p role="status" id="importStatus">'+esc(report)+'</p>'+(ready.length?'<h2>Ready to play · '+ready.length+'</h2>'+rows(ready):'')
+}
+function probe(url){
+ return new Promise((resolve,reject)=>{
+  const audio=document.createElement('audio')
+  const timer=setTimeout(()=>finish(false),20000)
+  function finish(ok){
+   clearTimeout(timer)
+   audio.onloadedmetadata=audio.onerror=null
+   const length=audio.duration
+   audio.removeAttribute('src')
+   audio.load()
+   if(ok)resolve(Number.isFinite(length)?time(length):'Audio')
+   else reject(Error('Cannot read audio. Download it to Files first or check the format.'))
+  }
+  audio.preload='metadata'
+  audio.onloadedmetadata=()=>finish(true)
+  audio.onerror=()=>finish(false)
+  audio.src=url
+  audio.load()
+ })
+}
+async function importAudio(input){
+ const files=Array.from(input.files)
+ if(importing||!files.length)return
+ importing=true
+ input.disabled=true
+ let count=0,errors=[]
+ try{
+  for(const f of files){
+   report='Reading '+f.name+'…'
+   if($('importStatus'))$('importStatus').textContent=report
+   let url
+   try{
+    if(!f.size)throw Error('Empty file')
+    if(!/\.(mp3|wav|m4a|ogg|flac|aac)$/i.test(f.name)&&!f.type.startsWith('audio/'))throw Error('Select an audio file')
+    const blob=/\.mp3$/i.test(f.name)?f.slice(0,f.size,'audio/mpeg'):f
+    url=URL.createObjectURL(blob)
+    const m=await probe(url)
+    const key=f.name.toLowerCase()
+    let item=T.find(x=>[x.file,x.v].some(s=>s?.toLowerCase()===key))
+    if(!item){item={v:f.name,t:f.name.replace(/\.[^.]+$/,''),img:T[4].img};T.push(item)}
+    const old=item.src
+    item.src=url
+    item.m=m
+    if(item===song())a.src=url
+    if(old?.startsWith('blob:'))URL.revokeObjectURL(old)
+    count++
+   }catch(err){if(url)URL.revokeObjectURL(url);errors.push(f.name+' — '+err.message)}
+  }
+ }finally{
+  importing=false
+  report=count+' of '+files.length+' loaded.'+(errors.length?'\n'+errors.join('\n'):' Tap ▶ below to listen.')
+  if(page==='Studio')draw()
+  else msg(count+' loaded. See Studio for details.')
+ }
+}
 function lrc(){return data().lines.map((l,i)=>(data().times[i]!=null?stamp(data().times[i]):'')+l).join('\n')}
 function apply(){let d=data(),ls=$('words').value.split(/\r?\n/).filter(l=>l.trim());d.times=[];d.lines=ls.map((l,i)=>l.replace(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*/,(_,m,s)=>{d.times[i]=60*m+Number(s);return ''}));save();go('Lyrics')}
 function syncMode(){edit=!edit;cur=0;draw()}
