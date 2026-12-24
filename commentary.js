@@ -1,9 +1,9 @@
 export const formats=['Artist commentary','Producer’s notes','Songwriter’s notes','Band recollection','Track-by-track interview','Critical review','Fan theory','Private reflection','Retrospective'];
 export const profiles=()=>globalThis.SillyTavern?.getContext()?.extensionSettings?.connectionManager?.profiles || [];
-export function requestText(song,form,lyrics) {
+export function requestText(song,form,lyrics,artist) {
     const source={
-        artist:'Afterimage',recording:song.t,
-        background:'Atlanta alternative metal quartet. Malachi Buchanan (Mal publicly, Kai in private) sings, produces, writes lyrics and plays rhythm guitar. South Carolina choir background and an English literature degree.',
+        artist:artist.name,recording:song.t,
+        background:artist.background||[artist.genre,artist.origin,artist.tagline,artist.bio,artist.members].filter(Boolean).join('. '),
         suppliedFacts:form.facts,
         lyricSelection:form.selection,
         lyrics:form.include?lyrics:undefined,

@@ -1,0 +1,21 @@
+/* Song cards and the player bar. Colors are fixed so they stay readable on any theme. */
+#resonance-bar { display: flex; align-items: center; gap: 4px; width: 100%; padding: 0 6px; background: #201b19; color: #ffbf90; border: 1px solid #75543c80; border-radius: 10px 10px 0 0; box-sizing: border-box; }
+#resonance-bar[hidden], #resonance-bar button[hidden] { display: none; }
+#resonance-bar button { min-width: 44px; min-height: 36px; padding: 0 8px; background: none; border: 0; color: inherit; font: 600 13px system-ui, sans-serif; cursor: pointer; }
+#resonance-bar .resonance-title { flex: 1; min-width: 0; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.resonance-card { display: block; width: fit-content; min-width: min(280px, 100%); max-width: 100%; margin: 12px 0; padding: 14px 16px; box-sizing: border-box; background: #201b19; border: 1px solid #75543c80; border-left: 3px solid #ffbf90; border-radius: 12px; color: #faf7ef; font: 14px/1.5 system-ui, sans-serif; text-align: left; white-space: normal; text-shadow: none; }
+.resonance-card .resonance-kind { font: 600 10px ui-monospace, monospace; letter-spacing: 2px; text-transform: uppercase; color: #ffbf90; margin-bottom: 6px; }
+.resonance-card .resonance-name, .resonance-card .resonance-song { font: 400 20px/1.25 Georgia, serif; color: #faf7ef; overflow-wrap: anywhere; }
+.resonance-card .resonance-song { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 2px 0; background: none; border: 0; text-align: left; cursor: pointer; }
+.resonance-card .resonance-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #ffffff14; color: #c8c5be; font: 13px system-ui, sans-serif; }
+.resonance-card .is-ready .resonance-icon { background: #ffbf90; color: #211711; }
+.resonance-card .is-on { color: #ffbf90; }
+.resonance-card .resonance-sub { color: #c8c5be; margin-top: 2px; }
+.resonance-card .resonance-lines { margin: 8px 0; font: italic 16px/1.6 Georgia, serif; white-space: pre-line; }
+.resonance-card ol { margin: 6px 0; padding-left: 22px; }
+.resonance-card li .resonance-song { font-size: 16px; }
+.resonance-card .resonance-act { min-height: 40px; margin-top: 8px; padding: 8px 14px; background: #ffffff12; border: 1px solid #ffffff28; border-radius: 40px; color: #faf7ef; font: 600 13px system-ui, sans-serif; cursor: pointer; }
+.resonance-card button:hover { color: #ffbf90; }
+.resonance-card button:focus-visible, #resonance-bar button:focus-visible { outline: 2px solid #ffbf90; }
+.resonance-card button:disabled { opacity: .5; }

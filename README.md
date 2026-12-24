@@ -1,20 +1,50 @@
-# Resonance · Native preview 0.2.1
+# Resonance · 0.3.0 (Native)
 
-A SillyTavern UI extension for the Afterimage sampler. No iframe, server plugin, or preset edits. This is a test build.
+A music library and player inside SillyTavern, for musician RPs and anything else with a soundtrack. It comes with the Afterimage sampler as its first artist. No iframe, server plugin or preset edits.
 
-## Try it
-If the sampler is already installed, open Manage Extensions, use the branch icon on Resonance, select **native-preview**, then reload. Use **main** to return to the original prototype. Avoid installing both copies. Back up existing notes in Studio before switching.
+## Install
+Open Manage Extensions, use the branch icon on Resonance and select the branch this README is on, then reload the page. Avoid installing two copies. Back up your notes in Studio before switching.
 
-* Open Resonance through the wand, Extensions panel or floating button. Minimize with the top-right chevron to keep listening.
-* In Studio, import one or more MP3s from the extracted sampler. Repeat for Bonus. Matching filenames populate 16 existing slots. Other recordings are treated as additional Afterimage tracks. Import the same filename to replace it. Audio is stored in IndexedDB on this browser and origin. Keep your original files. Private browsing, clearing site data, storage eviction or changing devices can remove access.
-* Studio → Import lyrics accepts multiple TXT/LRC files or a JSON array of records with file, lyrics and optional with_cues fields. Choose cues before picking a JSON file. Complete basenames are matched case-insensitively. Duplicates are skipped and replacements require confirmation.
-* Select Lyrics to paste lyrics or load TXT or LRC files. Timing tags are discarded when saving. Select Annotate a line to prefill Commentary Studio.
-* Open Liner notes → Open director’s edition → Commentary Studio. Choose a configured SillyTavern Connection Manager profile. Review the outgoing text before generating. The selected provider receives your chosen inputs and optional lyrics. It may charge for generation. No automatic calls, audio analysis or chat scraping. Add listening observations in Facts. Review, edit and approve or reject each draft. Approval updates this booklet only.
-* From Now Playing, Insert in chat draft places a plain text reference in the composer. Send it yourself. Matching chat markers get a button to open the corresponding local recording. No audio, notes or private commentary are attached.
-* Notes, lyrics, AI drafts and profile selections use the prototype’s local storage by recording filename. Public and director views are display filters, shared across chats and accounts in this browser on this origin. Keep sensitive data out of shared browsers. The JSON export includes private notes and drafts. It does not include audio.
+Open Resonance from the bar above the message box, the wand menu, the Extensions panel or `/resonance`. Minimize with the top-right chevron to keep listening. The bar can be set to Always, While music is playing or Never in the Extensions panel.
 
-## Scope
-Preset-independent. No automatic CALLBOARD hooks, private scene filtering, cloud audio storage, music streaming services or simulated industry yet. The bundled artwork and catalog are from the sampler. No MP3s or lyrics are bundled.
+## Your music
+* **Artists.** Artist → New artist. Give each one members, a public story, a picture and a private background that only Commentary Studio reads.
+* **Recordings.** Studio → choose who new recordings are by, then pick your files. Sampler filenames fill the 16 existing slots. Audio is stored in this browser only. Keep your originals: private browsing, clearing site data or changing devices can remove it.
+* **Songs without a recording.** Studio → Add a song without a recording. Import a file with the same title later and it attaches to that song.
+* **Song details.** Title, artist, album, what it is about, and whether it is unreleased.
+* **Lyrics.** Paste them, load TXT or LRC files, or import a batch or a JSON pack in Studio. Timing tags are discarded.
+* **Backups.** Studio exports lyrics, notes, commentary, artists and song details, and restores them. Exports from 0.1 and 0.2 restore too. A backup includes private notes, and never includes audio.
 
-## Smoke tests
-Run node test.mjs with Node 24. DOM, media decoding, IndexedDB and Connection Manager are simulated. Set SAMPLER_DIR to an extracted Afterimage directory with trailing slash to exercise real file selection. Live testing on iPhone and a configured ST instance is still needed.
+## Story
+Off for every chat until you turn it on in Resonance → Story. Then the narrator knows your artists and their songs, and you choose whether characters can hear what you are playing. The page shows the exact text that is sent and its approximate size.
+
+Your notes, commentary, private background and audio are never sent to the chat. Lyrics are sent only if you share them, and only for the song that is playing.
+
+The narrator can write these markers, and so can you. Each is drawn as a card, and stays as plain text in the saved chat:
+
+| Marker | Card |
+|---|---|
+| `[Resonance: Artist — Song title]` | Plays the song |
+| `[Resonance lyric: Song title — line / line]` | Keep the lyrics in your library |
+| `[Resonance set: Venue — Song / Song]` | Plays the set in order |
+| `[Resonance new: Song title — what it is]` | Adds it as an unreleased song |
+
+**Let the scene start and change the music** plays a song by itself when a new reply starts one you have a recording of.
+
+## With CALLBOARD
+Resonance works with any preset, and reads which CALLBOARD modules are lit before each reply:
+* Cue Calls: song cards get a STANDBY cue. The Program: they are listed in it.
+* Fame Engine, press and social panels: they use your real titles, and do not know about unreleased songs unless one leaks.
+* Private Scenes: decides who has heard unreleased music.
+* Pure HTML: markers go between artifacts.
+
+Nothing in CALLBOARD needs to change. The CALLBOARD Suite extension is not required.
+
+## Commentary Studio
+Liner notes → Open director’s edition. Choose a SillyTavern Connection Manager profile and review the outgoing text before generating. The provider may charge for generation. Every draft waits for you to approve or reject it.
+
+## Slash commands
+`/resonance` · `/res-play title` · `/res-pause` · `/res-next` · `/res-now`
+
+## Tests
+Run `node test.mjs`. DOM, media decoding, IndexedDB and Connection Manager are simulated. Set SAMPLER_DIR to an extracted Afterimage directory with trailing slash to use real files.

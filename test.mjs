@@ -27,7 +27,7 @@ class El{
  scrollTo(){} scrollIntoView(){} append(){} showModal(){}
  attachShadow(){ui=new El;ui.map={};return ui}
  querySelector(s){return this.map[s]??=new El}
- getElementById(id){if(['mini','clock','titlebar','seek','art','play','toast'].includes(id)||this.querySelector('main').innerHTML.replaceAll('"','').includes('id='+id))return this.querySelector('#'+id);return null}
+ getElementById(id){if(['mini','clock','titlebar','who','seek','art','play','toast'].includes(id)||this.querySelector('main').innerHTML.replaceAll('"','').includes('id='+id))return this.querySelector('#'+id);return null}
  querySelectorAll(){return []}
  load(){this.onloadedmetadata?.()}
  removeAttribute(){this.src=''}
@@ -96,5 +96,44 @@ notes.clear();createPlayer(()=>{});await tick();click("go('Studio')")
 await scan([lyric(0,'TXT'),lyric(1,'lrc')]);click('applyBatch')
 assert.equal(JSON.parse(notes.get('resonance01'))[catalog[1].v].lines[0],'sample')
 console.log('Batch lyric import passed')
+// Artists, song details, story link and backups
+const {clean,songList,findSong,AFTERIMAGE}=await import('./library.js')
+const {storyText,nowText,markers,spoken}=await import('./story.js')
+const {shell}=await import('./shell.js')
+assert(!shell.includes('label input{display:none}'),'labelled fields must stay visible')
+const lib=clean({artists:[AFTERIMAGE,{id:'nova',name:'Nova',background:'HIDDEN',img:'javascript:1'}],songs:{x:{t:'Glutton',artist:'nova',secret:true,custom:true}}})
+const songs=songList(lib),at=(t,by)=>songs[findSong(songs,lib,t,by)]
+assert.equal(lib.artists[1].img,'')
+assert.equal(songs.length,17)
+assert.equal(at('glutton','Nova').v,'x');assert.equal(at('“Glutton”','Afterimage').v,catalog[8].v)
+assert.equal(at('Glutton','Someone else'),undefined);assert.equal(at('Glutton (Live)').v,catalog[12].v)
+const on={on:true,artists:['afterimage','nova'],cards:true,hear:'scene',lyrics:false}
+assert.equal(storyText(lib,songs,{...on,on:false}),'')
+const plainRules=storyText(lib,songs,on),lit=storyText(lib,songs,on,{live:true,cue:true,program:true})
+assert(plainRules.includes('"Glutton" [UNRELEASED]')&&!plainRules.includes('HIDDEN')&&!plainRules.includes('Kai')&&!plainRules.includes('CUE>'))
+assert(lit.includes('CUE>')&&lit.includes('<cb_state>'))
+const now={song:at('Glutton','Nova'),playing:true,lines:['one','','two']}
+assert(!nowText(lib,on,now).includes('one / two'));assert(nowText(lib,{...on,lyrics:true},now).includes('one / two'))
+assert.equal(nowText(lib,on,{...now,playing:false}),'');assert.equal(nowText(lib,{...on,hear:'off'},now),'')
+const cards=markers('a [Resonance: Afterimage — In Bad Faith (Alternate Take v1.2)]\n[Resonance lyric: X — a / b][Resonance set: Y — ][Resonance new: Z')
+assert.deepEqual(cards.map(c=>c.kind),['play','lyric']);assert.equal(cards[0].title,'In Bad Faith (Alternate Take v1.2)')
+assert.equal(markers(spoken('<think>[Resonance: A — B]</think>hi')).length,0)
+const nova=requestText(now.song,{},'',lib.artists[1])
+assert(!JSON.stringify(nova).includes('Malachi'));assert(JSON.stringify(nova).includes('HIDDEN'))
+assert(JSON.stringify(requestText(catalog[0],{},'',lib.artists[0])).includes('English literature'))
+files.set('old.mp3',{v:'old.mp3',t:'Old import',m:'1:00',blob:new Blob(['x'])})
+const p=createPlayer(()=>{});await p.ready
+assert.equal(p.has('Old import','Afterimage'),true,'0.2 imports stay with Afterimage')
+assert.equal(p.keepSong('Ticket Stub','a bridge','afterimage'),'Added Ticket Stub as unreleased.')
+p.keepLyric('Ticket Stub',['l1','l2']);assert.equal(p.keepLyric('Ticket Stub',['l1','l2']),'Already saved.')
+assert.equal(p.playSet(['Glutton','Ticket Stub','Locusts']),2);assert.equal(p.now().song.t,'Glutton')
+p.next();assert.equal(p.now().song.t,'Locusts');p.next();assert.equal(p.now().song.t,'Glutton')
+click("go('Studio')")
+const restoreFile=data=>get('restoreFile').onchange({target:{files:[new File([JSON.stringify(data)],'b.json')]}})
+await restoreFile({[catalog[0].v]:{lines:['from 0.2'],pub:'note'}})
+assert.equal(JSON.parse(notes.get('resonance01'))[catalog[0].v].lines[0],'from 0.2')
+await restoreFile({format:'resonance-backup',version:1,notes:{},library:{artists:[{id:'z9',name:'Zed'}],songs:{}}})
+assert(p.lib.artists.some(x=>x.name==='Zed')&&p.has('Ticket Stub')===false)
+console.log('Artists, story link, cards and backups passed')
 console.log('PASS: screens, import and reload, playback dispatch, lyrics, private notes, scoped request, draft routing and approval')
 process.exit(0)
