@@ -1,0 +1,17 @@
+const root=document.createElement('div');
+root.style='position:fixed;right:12px;bottom:85px;z-index:5000';
+const trigger=document.createElement('button');
+trigger.textContent='♫ Resonance';
+trigger.style='background:#201b19;color:#ffbf90;border:1px solid #75543c;border-radius:20px;padding:9px;cursor:pointer';
+const panel=document.createElement('div');
+panel.style='position:fixed;inset:0;background:#101111;z-index:5001';
+panel.hidden=true;
+const frame=document.createElement('iframe');
+frame.title='Resonance';
+frame.style='width:100%;height:calc(100% - 38px);border:0;display:block';
+const close=document.createElement('button');
+close.textContent='↓ Minimize Resonance';
+close.style='background:#201b19;color:white;border:none;width:100%;height:38px;cursor:pointer';
+close.onclick=()=>panel.hidden=true;
+trigger.onclick=()=>{if(!frame.src)frame.src=new URL('index.html',import.meta.url).href;panel.hidden=false};
+panel.append(close,frame);root.append(trigger,panel);document.body.append(root);
