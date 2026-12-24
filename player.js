@@ -40,13 +40,21 @@ if(page=='Album')h=hero(1,'Afterimage　/　Vol. 03','Listener Sampler','A ficti
 if(page=='Artist')h=hero(8,'Atlanta, GA　/　Alternative metal','Afterimage','Four musicians. R&B vocals, synths and heavy breakdowns.',listen+btn('Discography','Album'))+'<article><em>In the studio</em><blockquote>Malachi Buchanan</blockquote><p>Lead vocals · Rhythm guitar · Lyrics · Production</p>Before the Atlanta sessions, there was a South Carolina church choir. Listen for that history in the vocal runs and the biblical imagery.</article><h2>Three songs, two sides</h2>'+rows([4,11,8,12,1,14])
 if(page=='Player')h='<div class=split>'+cover+'<div><em>Now playing　/　'+s.m+'</em><h1>'+t+'</h1><p>Afterimage　·　'+(k<11?'Main set':k<16?'Bonus recordings':'Imported')+'</p><div class=tools>'+play+btn('Lyrics','Lyrics')+btn('Liner notes','Notes')+'</div></div></div>'+(related.length?'<h2>Compare recordings</h2>'+rows(related):'')+'<h2>Up next</h2>'+rows([1,2,3].map(n=>(k+n)%T.length))
 if(page=='Notes')h='<em>Digital booklet　/　'+String(k+1).padStart(2,'0')+'</em><div class=tools>'+choose+B(mode?'View public edition':'Open director’s edition','edition')+'</div><div class=split>'+cover+'<div><h1>'+t+'</h1><p>Afterimage　·　'+s.m+'</p><div class=tools>'+play+btn('Lyrics','Lyrics')+'</div><blockquote>'+({4:'Two strangers leave the dance floor. Where does the song leave them?',11:'What does the second take give away about that night?',2:'What happens to a prayer when the god who hears it is dying?',8:'Listen for what survives the move from studio to stage.',1:'Three takes made the archive. Which one tells the most convincing story?'}[k]||'What catches your ear on a second listen?')+'</blockquote><em>Listening prompt</em></div></div><article><em>'+(mode?'Director’s notes · local':'Listener notes')+'</em><p>'+esc(d[mode?'priv':'pub']||'')+'</p><textarea id=note placeholder="Add commentary, credits or an annotation…"></textarea><div class=tools>'+B('Save note','storeNote()','hot')+B('Insert timestamp','markNote()')+'</div></article><small>Original file · '+esc(s.v)+'</small>'+(related.length?'<h2>Compare recordings</h2>'+rows(related):'')
-if(page=='Studio')h='<em>Creator studio</em><h1>Recordings</h1>'+importPanel()+'<h2>Track editor</h2>'+choose+'<div class=tools>'+btn('Lyrics','Lyrics')+btn('Edit booklet','Notes')+'</div><small>Lyrics and notes save in this browser. Export a backup before switching devices.</small><div class=tools>'+B('Export notes & lyrics','backup')+'</div>'+album()
+if(page=='Studio')h='<em>Creator studio</em><h1>Recordings</h1>'+importPanel()+batchPanel()+'<h2>Track editor</h2>'+choose+'<div class=tools>'+btn('Lyrics','Lyrics')+btn('Edit booklet','Notes')+'</div><small>Lyrics and notes save in this browser. Export a backup before switching devices.</small><div class=tools>'+B('Export notes & lyrics','backup')+'</div>'+album()
 if(page=='Lyrics')h='<div class=tools>'+choose+play+'</div><em>Lyrics　/　Afterimage</em><h1>'+t+'</h1><details '+(!d.lines.length||drafts.has(s.v)?'open':'')+'><summary>'+(d.lines.length?'Edit lyrics':'Add lyrics')+'</summary><input id=lyricFile type=file aria-label="Import TXT or LRC"><textarea id=words placeholder="Paste lyrics here. Blank lines separate verses."></textarea><div class=tools>'+B('Save lyrics','saveLyrics()','hot')+B('Cancel','cancelLyrics')+'</div></details><div id=lines>'+esc(d.lines.join('\n'))+'</div>'+(d.lines.length?B('Export TXT','exportText()')+B('Annotate a line','annotate')+lineChooser(d):'')
 if(page==='Notes')h+=booklet(d)
 if(page==='Player')h='<div class=tools>'+B('Insert in chat draft','share')+'</div>'+h
 main.innerHTML=h
 if($('recording'))$('recording').onchange=e=>pick(+e.target.value,page)
 if($('preview'))wireBook(d,s)
+if($('batchFiles')){
+ $('batchFiles').onchange=e=>scanLyrics(Array.from(e.target.files))
+ $('useCues').onchange=e=>{cues=e.target.checked}
+ main.querySelectorAll('[data-batch]').forEach(el=>el.onchange=()=>{
+  batch[+el.dataset.batch].selected=el.checked
+  $('applyBatch').textContent='Save selected ('+batch.filter(x=>x.selected).length+')'
+ })
+}
 if($('audioFiles'))$('audioFiles').onchange=e=>importAudio(e.target)
 if($('note')){
  const field=mode?'priv':'pub',id=s.v+field
@@ -70,6 +78,76 @@ a.ontimeupdate()
 function storeNote(){unsaved.delete(song().v+(mode?'priv':'pub'));data()[mode?'priv':'pub']=$('note').value;save();draw()}
 function markNote(){$('note').value+='\n'+stamp(a.currentTime)+' ';$('note').focus()}
 let importing=true,report='Restoring library…'
+// Match by complete basename only. Keep track numbers, mix names and version suffixes.
+const baseName=name=>name.split(/[\\/]/).pop().normalize('NFC').trim().toLowerCase().replace(/\.(mp3|wav|m4a|ogg|aac|flac|txt|lrc)$/i,'')
+let batch=[],batchBusy=false,cues=false,batchStatus=''
+function batchPanel(){
+ const summary=batch.filter(x=>x.selected).length
+ return '<article><h2>Import lyrics</h2><p>Choose matching TXT or LRC files, or a lyrics JSON pack. Track numbers and mix names must match. Import custom audio first.</p>'+
+ '<label><input id=useCues type=checkbox '+(cues?'checked ':'')+(batchBusy?'disabled':'')+'> Use performance cues from JSON on next import</label>'+
+ '<input type=file multiple id=batchFiles aria-label="Choose lyric files" style="width:100%;padding:12px 0" '+(batchBusy||importing?'disabled':'')+'>'+
+ '<p role=status>'+esc(batchStatus)+'</p>'+batch.map((x,i)=>
+ '<label style="overflow-wrap:anywhere"><input type=checkbox data-batch="'+i+'" '+(x.selected?'checked ':'')+(x.block?'disabled':'')+'> '+esc(x.name)+'<small>'+esc(x.block||((x.old?'Replace saved lyrics':'New lyrics')+' · '+x.track.t))+'</small></label>').join('')+
+ (batch.length?'<div class=tools><button class=hot id=applyBatch data-action=applyBatch>Save selected ('+summary+')</button>'+B('Cancel','cancelBatch')+'</div>':'')+'</article>'
+}
+async function scanLyrics(files){
+ if(batchBusy||!files.length)return
+ batchBusy=true;batch=[];batchStatus='Checking files…';draw()
+ const bad=(name,block)=>batch.push({name,block})
+ function add(name,text){
+  const matches=T.filter(x=>[x.file,x.v].some(v=>v&&baseName(v)===baseName(name)))
+  if(matches.length!==1)return bad(name,matches.length?'Ambiguous recording':'No matching recording')
+  const track=matches[0]
+  if(typeof text!=='string'||!plainLyrics(text))return bad(name,'No lyrics for this version')
+  if(drafts.has(track.v))return bad(name,'Save or cancel the open lyric edit first')
+  const lines=plainLyrics(text).split('\n'),old=D[track.v]?.lines?.join('\n')||''
+  batch.push({name,track,lines,old,selected:!old})
+ }
+ for(const f of files){
+  try{
+   if(f.size>5000000){bad(f.name,'File exceeds 5 MB');continue}
+   if(/\.json$/i.test(f.name)){
+    const rows=JSON.parse((await f.text()).replace(/^\uFEFF/,''))
+    if(!Array.isArray(rows)||!rows.length||rows.length>1000)throw Error()
+    for(const row of rows){
+     if(typeof row?.file!=='string'){bad(f.name,'Missing recording filename');continue}
+     add(row.file,cues?row.with_cues:row.lyrics)
+    }
+   }else if(/\.(txt|lrc)$/i.test(f.name))add(f.name,await f.text())
+   else bad(f.name,'Choose TXT, LRC or JSON')
+  }catch{bad(f.name,'Unreadable file or invalid lyrics pack')}
+ }
+ const counts=new Map()
+ for(const x of batch)if(x.track)counts.set(x.track,(counts.get(x.track)||0)+1)
+ for(const x of batch)if(x.track){
+  if(counts.get(x.track)>1)x.block='Duplicate match. Choose only one file per recording.'
+  else if(x.old===x.lines.join('\n'))x.block='Already saved'
+  if(x.block)x.selected=false
+ }
+ batchBusy=false;batchStatus='Review matches. Existing lyrics are unchecked.'
+ if(page==='Studio')draw()
+}
+function applyBatch(){
+ const selected=batch.filter(x=>x.selected&&!x.block)
+ if(!selected.length)return msg('Select at least one match.')
+ if(selected.some(x=>drafts.has(x.track.v)||(D[x.track.v]?.lines?.join('\n')||'')!==x.old))return msg('Lyrics changed. Select the files again.')
+ if(selected.some(x=>x.old)&&!confirm('Replace existing lyrics for the checked recordings?'))return
+ const next=Object.assign(Object.create(null),D)
+ for(const x of selected){
+  const v=x.track.v
+  next[v]={...D[v],lines:x.lines}
+  delete next[v].times
+ }
+ try{localStorage.setItem(key,JSON.stringify(next))}
+ catch{return msg('Storage full or unavailable. No lyrics changed.')}
+ for(const x of selected){
+  const v=x.track.v
+  if(D[v]){D[v].lines=x.lines;delete D[v].times}else D[v]=next[v]
+ }
+ batchStatus='Saved lyrics for '+selected.length+' recordings.'
+ batch=[];draw()
+}
+
 function importPanel(){
  const ready=ids().filter(i=>T[i].src)
  return '<p>Choose MP3s from Files. Audio saves in this browser. Keep your originals.</p><input id="audioFiles" aria-label="Choose MP3 files" type="file" multiple style="display:block;width:100%;padding:14px 4px;font-size:16px" '+(importing?'disabled':'')+'><p role="status" id="importStatus">'+esc(report)+'</p>'+(song().src?B('Remove selected audio','removeFile'):'')+(ready.length?'<h2>Ready to play · '+ready.length+'</h2>'+rows(ready):'')
@@ -251,6 +329,7 @@ function share(){
  input.focus()
 }
 const actions={
+ applyBatch,cancelBatch:()=>{batch=[];batchStatus='';draw()},
  share,
  annotate:()=>{choosing=!choosing;draw();if(choosing)main.querySelector('[data-action^="line:"]')?.scrollIntoView({block:'center'})},
  'toggle()':toggle,'step(-1)':()=>step(-1),'step(1)':()=>step(1),
