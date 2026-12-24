@@ -166,6 +166,10 @@ assert.equal(projectOf({...deal,project:false}),null);SillyTavern.getContext=con
  assert.deepEqual(found.map(b=>[b.id,b.owner,b.entries.length]),[['Main','Kai Moreau',2],['Chat','Remy',1]])
  assert(usedByDefault(found[0],'Kai Moreau')&&!usedByDefault(found[1],'Kai Moreau')&&usedByDefault(found[1],'')&&!usedByDefault({owner:null},''))
  const lore=pickLore(found,'Kai Moreau');assert.equal(lore.entries[0].title,'The Tidewrecks');assert.equal(pickLore(found,'Kai Moreau',30).entries.length<3,true)
+ assert(usedByDefault(found[0],['Remy','Kai Moreau'])&&usedByDefault(found[1],['Remy','Kai Moreau'])&&!usedByDefault(found[0],['Remy']))
+ assert.equal(pickLore(found,['Remy','Kai Moreau']).entries[0].title,'The Tidewrecks')
+ const asked=(await import('./career.js')).catalogRequest(null,lore.entries)[1].content
+ assert(asked.includes('Kai Moreau sings in a band.')&&asked.includes('The Tidewrecks')&&!asked.includes('setvar'))
  const sent=profileRequest({name:'Kai Moreau',lore:lore.entries,who:null})[1].content
  assert(sent.includes('Kai Moreau sings in a band.')&&sent.includes('Kai Moreau is shy.')&&!sent.includes('setvar')&&!sent.includes('@@'))
  live={...live,characters:[{...card,data:{extensions:{world:'Gone'},character_book:{entries:[{keys:['a'],content:'Inside',enabled:true},{content:'No',enabled:false}]}}}]}

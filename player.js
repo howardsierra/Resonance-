@@ -1,11 +1,11 @@
-import {shell} from './shell.js?v=0.5.0'
+import {shell} from './shell.js?v=0.5.1'
 import {library} from './storage.js'
-import {formats,requestText} from './commentary.js?v=0.5.0'
-import {sidecar,setSidecar,label,profiles,models,ask,readJson} from './sidecar.js?v=0.5.0'
-import {books,pickLore,usedByDefault} from './lore.js?v=0.5.0'
-import {profileRequest,readProfile,PROFILE,catalogRequest,readCatalog,ideasRequest,readIdeas,eventMarker} from './career.js?v=0.5.0'
-import {catalog,clean,readLibrary,writeLibrary,artistOf,describe,songList,findSong,plain,drawnCover,newId,AFTERIMAGE,NOTES_KEY} from './library.js?v=0.5.0'
-import {story,setStory,hasChat,callboard,storyText,nowText,cast,people,writers,personaName,characterNames} from './story.js?v=0.5.0'
+import {formats,requestText} from './commentary.js?v=0.5.1'
+import {sidecar,setSidecar,label,profiles,models,ask,readJson} from './sidecar.js?v=0.5.1'
+import {books,pickLore,usedByDefault} from './lore.js?v=0.5.1'
+import {profileRequest,readProfile,PROFILE,catalogRequest,readCatalog,ideasRequest,readIdeas,eventMarker} from './career.js?v=0.5.1'
+import {catalog,clean,readLibrary,writeLibrary,artistOf,describe,songList,findSong,plain,drawnCover,newId,AFTERIMAGE,NOTES_KEY} from './library.js?v=0.5.1'
+import {story,setStory,hasChat,callboard,storyText,nowText,cast,people,writers,personaName,characterNames} from './story.js?v=0.5.1'
 
 export function createPlayer(onClose,onChange=()=>{}){
 const host=document.createElement('div')
@@ -98,6 +98,7 @@ if($('importArtist'))$('importArtist').onchange=e=>{importTo=e.target.value}
 main.querySelectorAll('[data-story]').forEach(el=>el.onchange=()=>changeStory(el))
 main.querySelectorAll('[data-side]').forEach(el=>el.onchange=()=>changeSidecar(el))
 main.querySelectorAll('[data-pro]').forEach(el=>el.onchange=()=>changeProfile(el))
+main.querySelectorAll('[data-cat]').forEach(el=>el.onchange=()=>{if(cat)cat.use[el.name]=el.checked;draw()})
 main.querySelectorAll('[data-draft]').forEach(el=>el.onchange=()=>{const [kind,i]=el.dataset.draft.split(':');draftCatalog[kind][i].skip=!el.checked})
 if($('batchFiles')){
  $('batchFiles').onchange=e=>scanLyrics(Array.from(e.target.files))
@@ -550,7 +551,7 @@ async function testSidecar(){
 }
 
 // ───────────── back catalog and career ideas ─────────────
-let writing='',draftCatalog=null,ideas=null
+let writing='',draftCatalog=null,ideas=null,cat=null
 const chatId=()=>globalThis.SillyTavern?.getContext?.()?.getCurrentChatId?.()
 /** Runs one sidecar job. The result is dropped if the user has moved to another chat. */
 async function write(kind,run){
@@ -561,8 +562,13 @@ async function write(kind,run){
  catch(err){msg(err.message)}
  finally{writing='';draw()}
 }
-const writeCatalog=()=>write('catalog',async()=>{
- const names=people().map(x=>x.name),found=readCatalog(readJson(await ask(catalogRequest(cast(lib,T)),4000)),names),chat=chatId()
+const catBooks=()=>{const who=people().map(x=>x.name);return (cat?.books||[]).filter(b=>cat.use[b.id]??usedByDefault(b,who))}
+async function openCatalog(){
+ const mine=cat={chat:chatId(),use:{},books:[],loading:true}
+ draw();await loadBooks(mine,()=>cat===mine&&page==='Story')
+}
+const writeCatalog=()=>cat?.loading?msg('Still reading lorebooks. One moment.'):write('catalog',async()=>{
+ const names=people().map(x=>x.name),lore=pickLore(catBooks(),names).entries,found=readCatalog(readJson(await ask(catalogRequest(cast(lib,T),lore),4000)),names),chat=chatId()
  return ()=>{draftCatalog={...found,chat}}
 })
 const writeIdeas=()=>write('ideas',async()=>{
@@ -578,7 +584,12 @@ function catalogPanel(who){
   draft.songs.map((x,i)=>row('songs',x,i,x.t,'by '+x.by.join(' & ')+[x.album,x.year].filter(Boolean).map(y=>' · '+y).join('')+(x.out?'':' · unreleased')+(x.about?' · '+x.about:'')+(x.subject?' · about '+x.subject:''))).join('')+
   (draft.events.length?'<em>History</em>'+draft.events.map((x,i)=>row('events',x,i,x.what,x.who.join(' & ')+(x.detail?' · '+x.detail:''))).join(''):'')+
   '<div class=tools>'+B('Keep in this chat','keepCatalog','hot')+B('Keep songs for every chat','keepCatalogAll')+B('Write again','writeCatalog')+B('Discard','dropCatalog')+'</div>'
- return '<div class=tools>'+(writing==='catalog'?'<small>Writing songs…</small>':B(s.starter?.songs?.length?'Write more past songs':'Write a starter catalog','writeCatalog'))+'</div><small>Sends their descriptions, the scenario and their songs so far to '+esc(label())+'. You review everything first.</small>'
+ if(cat&&cat.chat!==chatId())cat=null
+ const more=Boolean(s.starter?.songs?.length)
+ if(!cat)return '<div class=tools>'+B(more?'Write more past songs':'Write a starter catalog','openCatalog')+'</div><small>Past songs and history, from their descriptions and lorebooks. You choose what is sent and review everything.</small>'
+ return '<div id=catalog><h2>'+(more?'More past songs':'Starter catalog')+'</h2>'+bookSwitches(cat,catBooks(),'cat')+
+ '<div class=tools>'+(writing==='catalog'?'<small>Writing songs…</small>':B('Write songs','writeCatalog','hot')+B('Close','closeCatalog'))+'</div>'+
+ '<small>Sends their descriptions, the scenario, their songs and history so far'+loreSize(pickLore(catBooks(),people().map(x=>x.name)))+' to '+esc(label())+'. You review everything first.</small></div>'
 }
 function keepCatalog(everywhere){
  const draft=draftCatalog,s=story()
@@ -591,7 +602,7 @@ function keepCatalog(everywhere){
  }
  const fresh=everywhere?[]:songs.filter(x=>!old.songs.some(y=>plain(y.t)===plain(x.t)&&y.by.some(n=>x.by.includes(n))))
  setStory({starter:{songs:[...old.songs,...fresh],events:[...old.events,...events]}})
- draftCatalog=null;onChange();draw();msg('Kept '+songs.length+' songs.')
+ draftCatalog=null;cat=null;onChange();draw();msg('Kept '+songs.length+' songs.')
 }
 function dropStarter(kind,i){
  const s=story(),starter={songs:[...s.starter?.songs||[]],events:[...s.starter?.events||[]]}
@@ -606,6 +617,21 @@ function careerPanel(who){
  '<div class=tools>'+(writing==='ideas'?'<small>Thinking…</small>':B(found?'Other ideas':'What happens next?','writeIdeas'))+'</div><small>Sends their descriptions, songs, history and the last six messages to '+esc(label())+'.</small>'
 }
 
+// ───────────── lorebooks, for profiles and catalogs ─────────────
+/** `state` holds {books,use,loading}; `attr` names the data attribute its switches use. */
+function bookSwitches(state,used,attr){
+ return '<em>Lorebooks</em>'+(state.loading?'<small>Reading lorebooks…</small>':state.books.length?state.books.map(b=>'<label class=switch><span>'+esc(b.name)+'<small>'+esc(b.from)+' · '+b.entries.length+(b.entries.length===1?' entry':' entries')+'</small></span><input type=checkbox data-'+attr+'=book name="'+esc(b.id)+'" '+(used.includes(b)?'checked':'')+'></label>').join(''):'<small>No lorebooks are attached to this character, persona or chat.</small>')
+}
+function loreSize(lore){
+ const all=lore.entries.length===lore.total
+ return lore.entries.length?', and '+(all?'':lore.entries.length+' of ')+lore.total+' lorebook '+(lore.total===1?'entry':'entries')+' ('+(all?'':'the most relevant that fit, ')+'about '+Math.ceil(lore.size/3.6)+' tokens)':''
+}
+async function loadBooks(state,on){
+ try{state.books=await books()}catch(err){console.error('Resonance lorebooks',err);msg('The lorebooks could not be read.')}
+ state.loading=false
+ if(on())draw()
+}
+
 // ───────────── artist profiles ─────────────
 let pro=null
 const OTHER='*someone else*'
@@ -616,9 +642,7 @@ async function openProfile(){
  const cast=[...characterNames(),personaName()].filter(Boolean),x=viewed(),here=cast.find(n=>plain(n)===plain(x.name))
  const mine=pro={chat:chatId(),who:here||(x.id===AFTERIMAGE.id?cast[0]:'')||OTHER,name:here||x.id===AFTERIMAGE.id?'':x.name,notes:'',use:{},books:[],loading:true,draft:null}
  draw();$('profile')?.scrollIntoView({block:'start'})
- try{mine.books=await books()}catch(err){console.error('Resonance lorebooks',err);msg('The lorebooks could not be read.')}
- mine.loading=false
- if(pro===mine&&page==='Artist')draw()
+ await loadBooks(mine,()=>pro===mine&&page==='Artist')
 }
 function changeProfile(el){
  if(!pro)return
@@ -667,10 +691,10 @@ function profilePanel(){
  return '<article id=profile><h2>Write a profile with AI</h2>'+
  '<label>Who is it for?<select data-pro=who>'+people.map(n=>'<option value="'+esc(n)+'" '+(n===pro.who?'selected':'')+'>'+esc(n)+(n===personaName()?' (you)':'')+'</option>').join('')+'<option value="'+OTHER+'" '+(person?'':'selected')+'>A band or someone else…</option></select></label>'+
  (person?'':'<label>Name<input type=text data-pro=name value="'+esc(pro.name)+'" placeholder="As it is written in the lore"></label>')+
- '<em>Lorebooks</em>'+(pro.loading?'<small>Reading lorebooks…</small>':pro.books.length?pro.books.map(b=>'<label class=switch><span>'+esc(b.name)+'<small>'+esc(b.from)+' · '+b.entries.length+(b.entries.length===1?' entry':' entries')+'</small></span><input type=checkbox data-pro=book name="'+esc(b.id)+'" '+(proBooks().includes(b)?'checked':'')+'></label>').join(''):'<small>No lorebooks are attached to this character, persona or chat.</small>')+
+ bookSwitches(pro,proBooks(),'pro')+
  '<label>Anything it should know or do (optional)<textarea data-pro=notes placeholder="Shoegaze, still unsigned, hates interviews">'+esc(pro.notes)+'</textarea></label>'+
  '<div class=tools>'+(writing==='profile'?'<small>Writing the profile…</small>':B('Write profile','writeProfile','hot')+close)+'</div>'+
- '<small>Sends '+(person?'their description':'the name')+', the scenario, songs and events so far, any profile they already have'+(lore.entries.length?', and '+(lore.entries.length<lore.total?lore.entries.length+' of '+lore.total+' lorebook entries (the most relevant that fit':lore.total+' lorebook '+(lore.total===1?'entry':'entries')+' (')+(lore.entries.length<lore.total?', ':'')+'about '+Math.ceil(lore.size/3.6)+' tokens)':'')+' to '+esc(label())+'. You can change the model under Sidecar in Studio.</small></article>'
+ '<small>Sends '+(person?'their description':'the name')+', the scenario, songs and events so far, any profile they already have'+loreSize(lore)+' to '+esc(label())+'. You can change the model under Sidecar in Studio.</small></article>'
 }
 
 function chatSong(x){
@@ -716,7 +740,7 @@ function changeStory(el){
 }
 
 const actions={
- openProfile,writeProfile,saveProfile,backProfile:()=>{pro.draft=null;draw()},closeProfile:()=>{pro=null;draw()},loadModels,testSidecar,writeCatalog,writeIdeas,keepCatalog:()=>keepCatalog(false),keepCatalogAll:()=>keepCatalog(true),dropCatalog:()=>{draftCatalog=null;draw()},
+ openCatalog,closeCatalog:()=>{cat=null;draw()}, openProfile,writeProfile,saveProfile,backProfile:()=>{pro.draft=null;draw()},closeProfile:()=>{pro=null;draw()},loadModels,testSidecar,writeCatalog,writeIdeas,keepCatalog:()=>keepCatalog(false),keepCatalogAll:()=>keepCatalog(true),dropCatalog:()=>{draftCatalog=null;draw()},
  applyBatch,cancelBatch:()=>{batch=[];batchStatus='';draw()},
  share,
  annotate:()=>{choosing=!choosing;draw();if(choosing)main.querySelector('[data-action^="line:"]')?.scrollIntoView({block:'center'})},

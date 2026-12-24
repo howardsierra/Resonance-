@@ -1,6 +1,6 @@
 // Lorebooks SillyTavern already has for this chat, read for artist profiles. Nothing here changes a book.
-import {plain} from './library.js?v=0.5.0'
-import {personaName,characterNames} from './story.js?v=0.5.0'
+import {plain} from './library.js?v=0.5.1'
+import {personaName,characterNames} from './story.js?v=0.5.1'
 
 const ctx=()=>globalThis.SillyTavern?.getContext?.()
 /** About 6,500 tokens. A whole world would crowd out the person the profile is about. */
@@ -49,13 +49,16 @@ export async function books(){
  for(const name of wi?.selected_world_info||[])await add(name,'Active in every chat',null)
  return out.filter(x=>x.entries.length)
 }
-/** Books switched on until the user says otherwise: the person's own and the chat's. */
-export const usedByDefault=(book,who)=>book.owner!==null&&(!book.owner||!who||plain(book.owner)===plain(who))
+/** Books switched on until the user says otherwise: the chat's, and those of `who` (a name, or several). */
+export const usedByDefault=(book,who)=>{
+ const wanted=[who].flat().filter(Boolean).map(plain)
+ return book.owner!==null&&(!book.owner||!wanted.length||wanted.includes(plain(book.owner)))
+}
 
 const MUSIC=/\b(music\w*|songs?|sing\w*|sang|bands?|albums?|records?|label|tour\w*|guitar\w*|bass|drum\w*|piano|vocal\w*|stage|gigs?|concerts?|lyrics?|studio|produc\w+|bards?|choir|melod\w+|lute|harp|violin|perform\w*)\b/i
-/** Entries that fit, the ones about this person and about music first. */
+/** Entries that fit, the ones about `who` (a name, or several) and about music first. */
 export function pickLore(list,who,limit=LORE_LIMIT){
- const want=plain(who),has=text=>Boolean(want)&&(' '+plain(text)+' ').includes(' '+want+' ')
+ const wanted=[who].flat().map(plain).filter(Boolean),has=text=>wanted.some(want=>(' '+plain(text)+' ').includes(' '+want+' '))
  const all=list.flatMap(b=>b.entries.map(e=>({...e,book:b.name})))
  const seen=new Set(),ranked=all.filter(e=>!seen.has(e.text)&&seen.add(e.text)).map((e,i)=>({e,i,score:(has(e.title+' '+e.keys.join(' '))?4:0)+(has(e.text)?3:0)+(MUSIC.test(e.title+' '+e.text)?2:0)+(e.constant?1:0)})).sort((a,b)=>b.score-a.score||a.i-b.i)
  const kept=[]

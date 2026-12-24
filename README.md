@@ -1,4 +1,4 @@
-# Resonance · 0.5.0 (Native)
+# Resonance · 0.5.1 (Native)
 
 A music library and player inside SillyTavern, for musician RPs and anything else with a soundtrack. It comes with the Afterimage sampler as its first artist. No iframe, server plugin or preset edits.
 
@@ -27,7 +27,7 @@ The songs are collected from this chat's markers, so they stay canon, and a swip
 
 If a card has no credit, it asks whose it is. Tap Add to library to keep a song beyond this chat.
 
-**Starter catalog** has the sidecar write a few past songs and some history for each musician, from their descriptions. You review them, then keep them for this chat, or keep the songs for every chat.
+**Starter catalog** has the sidecar write a few past songs and some history for each musician, from their descriptions and the lorebooks you leave switched on. You review them, then keep them for this chat, or keep the songs for every chat.
 
 **Career events** lets releases, charts, reviews, tours, awards and setbacks happen, and remembers them. **What happens next?** suggests three. The one you choose goes into your message box, for you to send or not.
 
