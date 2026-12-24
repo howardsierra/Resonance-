@@ -1,8 +1,8 @@
-import {shell} from './shell.js?v=0.3.0'
+import {shell} from './shell.js?v=0.3.1'
 import {library} from './storage.js'
-import {formats,profiles,requestText,generate} from './commentary.js?v=0.3.0'
-import {catalog,clean,readLibrary,writeLibrary,artistOf,describe,songList,findSong,plain,drawnCover,newId,AFTERIMAGE,NOTES_KEY} from './library.js?v=0.3.0'
-import {story,setStory,hasChat,callboard,storyText,nowText} from './story.js?v=0.3.0'
+import {formats,profiles,requestText,generate} from './commentary.js?v=0.3.1'
+import {catalog,clean,readLibrary,writeLibrary,artistOf,describe,songList,findSong,plain,drawnCover,newId,AFTERIMAGE,NOTES_KEY} from './library.js?v=0.3.1'
+import {story,setStory,hasChat,callboard,storyText,nowText,persona,personaName} from './story.js?v=0.3.1'
 
 export function createPlayer(onClose,onChange=()=>{}){
 const host=document.createElement('div')
@@ -506,12 +506,14 @@ const nowPlaying=()=>({song:song(),playing:!a.paused&&Boolean(song().src),lines:
 function storyPage(){
  const head='<em>Story</em><h1>Music in this chat</h1>'
  if(!hasChat())return head+'<p>Open a chat, then come back here to bring your artists into the story.</p>'
- const s=story(),cb=callboard()
+ const s=story(),cb=callboard(),me=persona(s)
  const box=(key,label,hint)=>'<label><input type=checkbox data-story="'+key+'" '+(s[key]?'checked':'')+'>'+label+'<small>'+hint+'</small></label>'
- const text=[storyText(lib,T,s,cb),nowText(lib,s,nowPlaying())].filter(Boolean).join('\n\n')
+ const text=[storyText(lib,T,s,cb,me),nowText(lib,s,nowPlaying())].filter(Boolean).join('\n\n')
  return head+'<p>When this is on, the text at the bottom of this page goes to your AI provider with every reply in this chat. Notes, commentary, private background and audio never do.</p>'+
  '<article>'+box('on','Use my music in this chat','Off for every new chat until you turn it on.')+'</article>'+
- (!s.on?'':'<article><h2>Artists in this story</h2>'+lib.artists.map(x=>'<label><input type=checkbox data-story=artists value="'+esc(x.id)+'" '+(s.artists.includes(x.id)?'checked':'')+'>'+esc(x.name)+'<small>'+mine(x.id).length+' songs</small></label>').join('')+'</article>'+
+ (!s.on?'':'<article><h2>You</h2>'+box('persona','Use current persona',esc(personaName()||'Your persona')+' is a musician too. The AI works from your persona description and makes up the songs and lyrics. Nothing to upload.')+
+ (me?(me.songs.length?'<em>Songs so far in this chat</em>'+me.songs.map(x=>'<p><b>'+esc(x.t)+'</b>'+(x.about?'　'+esc(x.about):'')+(x.lines.length?'\n'+esc(x.lines.join('\n')):'')+'</p>').join(''):'<small>Songs show up here as the story creates them.</small>')+(s.cards?'':'<small>Turn on Song cards below so the songs are remembered.</small>'):'')+'</article>'+
+ '<article><h2>Artists in this story</h2>'+lib.artists.map(x=>'<label><input type=checkbox data-story=artists value="'+esc(x.id)+'" '+(s.artists.includes(x.id)?'checked':'')+'>'+esc(x.name)+'<small>'+mine(x.id).length+' songs</small></label>').join('')+'</article>'+
  '<article><h2>In the scene</h2>'+
  '<label>While a song plays here<select data-story=hear>'+[['scene','Characters can hear it'],['mood','It only sets the mood'],['off','Do not tell the story']].map(([v,l])=>'<option value='+v+' '+(s.hear===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
  (s.hear==='scene'?box('lyrics','Share the lyrics of the song that is playing','Only that song, only while it plays.'):'')+
@@ -525,7 +527,7 @@ function changeStory(el){
  let value=el.type==='checkbox'?el.checked:el.value
  if(field==='artists')value=el.checked?[...new Set([...s.artists,el.value])]:s.artists.filter(x=>x!==el.value)
  const patch={[field]:value}
- if(field==='on'&&value&&!s.artists.length)patch.artists=[song().artist]
+ if(field==='on'&&value&&!s.artists.length&&!s.persona)patch.artists=[song().artist]
  if(!setStory(patch))return msg('Open a chat first.')
  onChange();draw()
 }
@@ -598,9 +600,9 @@ return {
  },
  /** Adds lyrics written in the chat to the end of a song's lyrics, creating the song if needed. */
  keepLyric(title,lines,by){
-  let i=find(title)
+  let i=find(title,credited(by))
   if(i>=0&&drafts.has(T[i].v))return 'Save or cancel the open lyric edit first.'
-  if(i<0)i=addFromStory(title,'',by)
+  if(i<0)i=addFromStory(title,'',artistNamed(by))
   const d=D[T[i].v]??={lines:[]}
   if(('\n'+d.lines.join('\n')+'\n').includes('\n'+lines.join('\n')+'\n'))return 'Already saved.'
   d.lines=[...d.lines,...(d.lines.length?['']:[]),...lines]
@@ -608,6 +610,7 @@ return {
   return 'Saved to '+T[i].t+'.'
  },
  keepSong(title,about,by){
+  by=artistNamed(by)
   if(find(title,artistOf(lib,by).name)>=0)return title+' is already in your library.'
   addFromStory(title,about,by)
   return 'Added '+title+' as unreleased.'
@@ -623,6 +626,16 @@ return {
   if(!song().src)msg('Add this MP3 in Studio to listen.')
  }
 }}
+// `by` is an artist's id or name. The persona gets a library entry the first time a song is kept.
+function known(by){return lib.artists.find(x=>x.id===by||plain(x.name)===plain(by))}
+function credited(by){return known(by)?.name||''}
+function artistNamed(by){
+ const found=known(by)
+ if(found||!by||plain(by)!==plain(personaName()))return found?.id
+ const id=newId('a')
+ lib=clean({...lib,artists:[...lib.artists,{id,name:by}]})
+ return id
+}
 // Leaves whatever is playing alone.
 function addFromStory(title,about,by){
  const v='song:'+newId('s')

@@ -1,4 +1,4 @@
-# Resonance · 0.3.0 (Native)
+# Resonance · 0.3.1 (Native)
 
 A music library and player inside SillyTavern, for musician RPs and anything else with a soundtrack. It comes with the Afterimage sampler as its first artist. No iframe, server plugin or preset edits.
 
@@ -20,6 +20,8 @@ Off for every chat until you turn it on in Resonance → Story. Then the narrato
 
 Your notes, commentary, private background and audio are never sent to the chat. Lyrics are sent only if you share them, and only for the song that is playing.
 
+**Use current persona** makes whoever you are playing a musician too. There is nothing to upload: the narrator works from your persona description and makes up songs and lyrics as the story needs them. They are collected from this chat's markers, so they stay canon, and a swiped or deleted reply takes its songs with it. Keep Song cards on. Tap Add to library on a card to keep a song beyond this chat.
+
 The narrator can write these markers, and so can you. Each is drawn as a card, and stays as plain text in the saved chat:
 
 | Marker | Card |
@@ -27,7 +29,7 @@ The narrator can write these markers, and so can you. Each is drawn as a card, a
 | `[Resonance: Artist — Song title]` | Plays the song |
 | `[Resonance lyric: Song title — line / line]` | Keep the lyrics in your library |
 | `[Resonance set: Venue — Song / Song]` | Plays the set in order |
-| `[Resonance new: Song title — what it is]` | Adds it as an unreleased song |
+| `[Resonance new: Song title — what it is — by Artist]` | Adds it as an unreleased song. The credit is optional |
 
 **Let the scene start and change the music** plays a song by itself when a new reply starts one you have a recording of.
 
@@ -36,6 +38,7 @@ Resonance works with any preset, and reads which CALLBOARD modules are lit befor
 * Cue Calls: song cards get a STANDBY cue. The Program: they are listed in it.
 * Fame Engine, press and social panels: they use your real titles, and do not know about unreleased songs unless one leaks.
 * Private Scenes: decides who has heard unreleased music.
+* Impersonate: the narrator may show your persona writing and performing. Otherwise it only makes up the songs, and what your persona does stays with you.
 * Pure HTML: markers go between artifacts.
 
 Nothing in CALLBOARD needs to change. The CALLBOARD Suite extension is not required.

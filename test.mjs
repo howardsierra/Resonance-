@@ -121,6 +121,17 @@ assert.equal(markers(spoken('<think>[Resonance: A — B]</think>hi')).length,0)
 const nova=requestText(now.song,{},'',lib.artists[1])
 assert(!JSON.stringify(nova).includes('Malachi'));assert(JSON.stringify(nova).includes('HIDDEN'))
 assert(JSON.stringify(requestText(catalog[0],{},'',lib.artists[0])).includes('English literature'))
+// The persona as a musician: songs come from the chat, and follow swipes and deletions
+const {personaSongs}=await import('./story.js')
+const chat=[{mes:'[Resonance new: Ash — a slow one — by Remy]\n[Resonance new: Rust — theirs — by Nova]\n[Resonance: Remy — Kerosene]'},
+ {mes:'[Resonance lyric: Ash — one / two]'},{is_user:true,mes:'[Resonance new: Mine — a hook]'},{mes:'[Resonance new: Stray — whose]'},{mes:'[Resonance new: Ash — out as a single — by Remy]'}]
+const own=personaSongs(chat,'Remy')
+assert.deepEqual(own.map(x=>x.t),['Ash','Kerosene','Mine']);assert.equal(own[0].about,'out as a single');assert.deepEqual(own[0].lines,['one','two'])
+assert(personaSongs(chat,'Remy',true).some(x=>x.t==='Stray'));assert.deepEqual(personaSongs(chat.slice(1),'Remy').map(x=>x.t),['Mine','Ash']);assert.equal(personaSongs(chat,'').length,0)
+const solo={...on,artists:[]},meText=storyText(lib,songs,solo,{},{name:'Remy',songs:own})
+assert(meText.includes('Remy IS A MUSICIAN')&&meText.includes('"Ash": out as a single (words so far: one / two)')&&meText.includes('stays with the user')&&!meText.includes('Afterimage'))
+assert(!storyText(lib,songs,solo,{impersonate:true},{name:'Remy',songs:[]}).includes('stays with the user'))
+assert(!storyText(lib,songs,solo).includes('MUSICIAN'))
 files.set('old.mp3',{v:'old.mp3',t:'Old import',m:'1:00',blob:new Blob(['x'])})
 const p=createPlayer(()=>{});await p.ready
 assert.equal(p.has('Old import','Afterimage'),true,'0.2 imports stay with Afterimage')
