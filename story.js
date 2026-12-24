@@ -1,6 +1,6 @@
 // The link between the music and the current chat: what the model is told, the markers it may
 // write, and how both follow the CALLBOARD preset when it is loaded. Off until switched on per chat.
-import {artistOf,plain} from './library.js?v=0.4.0'
+import {artistOf,plain} from './library.js?v=0.5.0'
 
 const META='resonance'
 const CANON='resonance_story',NOW='resonance_now'

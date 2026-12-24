@@ -1,6 +1,7 @@
 // What the sidecar is asked to write: back catalogs, career events, and notes on what a reply established.
-import {plain} from './library.js?v=0.4.0'
-import {story,people,personaName,characterNames,projectOf,writers,markers,spoken} from './story.js?v=0.4.0'
+import {plain} from './library.js?v=0.5.0'
+import {cardOf,names as named} from './lore.js?v=0.5.0'
+import {story,people,personaName,characterNames,projectOf,writers,markers,spoken} from './story.js?v=0.5.0'
 
 const ctx=()=>globalThis.SillyTavern?.getContext?.()
 const clip=(s,n)=>{s=String(s||'').trim();return s.length>n?s.slice(0,n)+'…':s}
@@ -11,8 +12,8 @@ const fill=s=>{try{return ctx().substituteParams(String(s||''))}catch{return Str
 function about(name){
  const c=ctx()
  if(plain(name)===plain(personaName()))return clip(fill(c.powerUserSettings?.persona_description),4000)
- const card=c.characters?.find(x=>plain(x.name)===plain(name))
- return clip(fill([card?.description,card?.personality].filter(Boolean).join('\n')),5000)
+ const card=cardOf(name)
+ return clip(named([card?.description,card?.personality].filter(Boolean).join('\n'),name),5000)
 }
 function scene(){
  const c=ctx(),card=!c.groupId&&c.characters?.[c.characterId]
@@ -47,6 +48,21 @@ export function readIdeas(raw,names){
  return events
 }
 export const eventMarker=x=>'[Resonance career: '+x.who.join(' & ')+' — '+x.what.replace(/\s[—–]\s/g,', ')+(x.detail?' — '+x.detail.replace(/\s[—–]\s/g,', '):'')+']'
+
+/** `current` is the profile being updated, if any. `lore` comes from pickLore. */
+export function profileRequest({name,current,lore=[],notes='',who}){
+ const card=cardOf(name),mine=plain(name)===plain(personaName())
+ return json('You write the artist profile of one fictional musician or band for a roleplay music library. Build it from the description and the lore, which are canon: never contradict them. Use the lore about this artist and their world, and ignore the rest. If the lore does not say something a profile needs, make a modest choice that fits their age, era, world and level of fame, and list it under "invented". In a world without records or cities, use what that world has. Never name real artists, bands or labels. Write plainly and concretely, without hype.\n"bio" is public: only what a fan, critic or stranger in the story could know, two short paragraphs. "background" is private: secrets, hidden motives, real names, private relationships, what the music is really about, one or two paragraphs. Anything the material treats as secret or unknown to others goes only in "background", never in another field. "members" has everyone in a band with their role, or just the artist and what they do. Format: {"genre":"","origin":"","tagline":"one line, under 15 words","bio":"","members":[{"name":"","role":""}],"background":"","invented":["short phrase"]}',
+  {artist:name,description:card||mine?about(name):'',scenario:scene(),lore:lore.map(e=>({title:e.title||e.keys.slice(0,3).join(', '),text:e.text})),currentProfile:current&&Object.fromEntries(['genre','origin','tagline','bio','members','background'].filter(k=>current[k]).map(k=>[k,current[k]])),alreadyEstablished:known(who),requests:clip(notes,2000)})
+}
+export const PROFILE=['genre','origin','tagline','members','bio','background']
+export function readProfile(raw){
+ const block=(v,n)=>clip(Array.isArray(v)?v.join('\n\n'):typeof v==='string'?v:'',n)
+ const members=Array.isArray(raw.members)?raw.members.map(m=>typeof m==='string'?line(m,200):[line(m?.name,80),line(m?.role,160)].filter(Boolean).join(' — ')).filter(Boolean).slice(0,20).join('\n'):block(raw.members,2000)
+ const out={genre:line(raw.genre,120),origin:line(raw.origin,120),tagline:line(raw.tagline,240),members,bio:block(raw.bio,3500),background:block(raw.background,3500)}
+ if(!out.bio&&!out.tagline)throw Error('No usable profile in the reply. Try again, or use another model.')
+ return {...out,invented:(Array.isArray(raw.invented)?raw.invented:[]).map(x=>line(x,160)).filter(Boolean).slice(0,12)}
+}
 
 const NOTES=new Set(['new','lyric','heard','knows','career'])
 /** Asks for the markers a reply should have had. */

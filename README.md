@@ -1,4 +1,4 @@
-# Resonance · 0.4.0 (Native)
+# Resonance · 0.5.0 (Native)
 
 A music library and player inside SillyTavern, for musician RPs and anything else with a soundtrack. It comes with the Afterimage sampler as its first artist. No iframe, server plugin or preset edits.
 
@@ -11,6 +11,7 @@ Open Resonance from the bar above the message box, the wand menu, the Extensions
 * **Artists.** Artist → New artist. Give each one members, a public story, a picture and a private background that only Commentary Studio reads.
 * **Recordings.** Studio → choose who new recordings are by, then pick your files. Sampler filenames fill the 16 existing slots. Audio is stored in this browser only. Keep your originals: private browsing, clearing site data or changing devices can remove it.
 * **Songs without a recording.** Studio → Add a song without a recording. Import a file with the same title later and it attaches to that song.
+* **AI profiles.** Artist → Write a profile with AI. It works for a character, your persona, or a band that only exists in a lorebook. It reads their description and the lorebooks you leave switched on: the character's main and extra books, a book inside the card, your persona's, the chat's, and any active in every chat (off at first). Secrets should land in the private background, and you review and edit everything before saving. If the books are too long, entries about that artist and about music go first.
 * **Song details.** Title, artist, album, what it is about, and whether it is unreleased.
 * **Lyrics.** Paste them, load TXT or LRC files, or import a batch or a JSON pack in Studio. Timing tags are discarded.
 * **Backups.** Studio exports lyrics, notes, commentary, artists and song details, and restores them. Exports from 0.1 and 0.2 restore too. A backup includes private notes, and never includes audio.
@@ -36,7 +37,7 @@ The sidecar is the model that writes for Resonance outside the chat. Set it in S
 * **Any Connection Manager profile**
 * **My own endpoint**: any OpenAI-compatible address, with its own key and model. The key is saved unencrypted in this browser only and left out of backups. It is sent to that address through your SillyTavern server. Your saved SillyTavern keys are never sent to it.
 
-It writes back catalogs, career ideas and commentary when you ask. **Let the sidecar take notes** is off until you turn it on for a chat: it then reads each new reply, with the message before it and the songs and events so far, and records songs and events the story's model did not mark. That is one extra request per reply.
+It writes artist profiles, back catalogs, career ideas and commentary when you ask. **Let the sidecar take notes** is off until you turn it on for a chat: it then reads each new reply, with the message before it and the songs and events so far, and records songs and events the story's model did not mark. That is one extra request per reply.
 
 ## Markers
 The narrator can write these markers, and so can you. Each is drawn as a card, and stays as plain text in the saved chat:

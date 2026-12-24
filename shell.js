@@ -62,6 +62,7 @@ details{margin:18px 0}summary{list-style:none;display:inline-flex;align-items:ce
 summary:after{content:'';width:6px;height:6px;border:solid var(--a);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}details[open]>summary:after{transform:rotate(225deg) translate(-2px,-2px)}
 pre{font:12px/1.6 ui-monospace,monospace;background:#0b0a0a99;border:1px solid #ffffff14;border-radius:14px;padding:16px;color:#c8c5be}#reads pre{max-height:50vh}
 .sheet .pill,.timeline .pill{margin-top:12px;padding:8px 14px;font-size:12px}.timeline{margin:10px 0;padding-left:16px;border-left:2px solid #ffbf9040}.timeline>div{position:relative;padding:8px 0}.timeline>div:before{content:'';position:absolute;left:-21px;top:15px;width:8px;height:8px;border-radius:50%;background:var(--a)}.timeline b{display:block;font:400 18px/1.3 Georgia,serif}
+#profile{background:linear-gradient(150deg,#ffbf9014,#ffffff08);border-color:#ffbf9033;scroll-margin-top:80px}#profile textarea{min-height:110px}
 #sidecar{background:linear-gradient(150deg,#ffffff0d,#ffbf900d)}
 .songs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0 4px}
 .sheet{position:relative;padding:16px 18px;border-radius:14px;background:linear-gradient(150deg,#ffbf901c,#ffffff08 60%);border:1px solid #ffffff14}

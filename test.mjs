@@ -155,6 +155,25 @@ const work=storyText(lib,songs,{...on,artists:[]},{},{people:[remy],songs:[made]
 assert(work.includes('Kai Moreau works on Remy\'s project, "Saltwater". Role: producer.')&&work.includes('produced and mixed by Kai Moreau')&&work.includes('Offer options and wait'))
 assert(storyText(lib,songs,on,{impersonate:true},{people:[remy],songs:[],facts:new Map(),project:projectOf({...deal,projectLead:'both'})}).includes('as equals'))
 assert.equal(projectOf({...deal,project:false}),null);SillyTavern.getContext=context
+// Artist profiles and lorebooks
+{
+ const {books,pickLore,usedByDefault}=await import('./lore.js'),{profileRequest,readProfile}=await import('./career.js'),base=SillyTavern.getContext
+ const store={Main:{entries:{0:{comment:'Weather',key:['rain'],content:'It rains.'},1:{comment:'The Tidewrecks',key:['Kai Moreau'],content:'@@activate\n{{char}} sings in a band. {{setvar::x::1}}'},2:{content:'Off',disable:true},3:{content:'Not theirs',characterFilter:{names:['kai'],isExclude:true}}}},Chat:{entries:{0:{content:'Chat lore'}}}}
+ const card={name:'Kai Moreau',avatar:'kai.png',description:'{{char}} is shy. {{setvar::x::1}}',data:{extensions:{world:'Main'}}}
+ let live={...base(),name1:'Remy',name2:'Kai Moreau',groupId:null,characterId:0,characters:[card],chatMetadata:{world_info:'Chat'},powerUserSettings:{persona_description:'p',persona_description_lorebook:'Chat'},substituteParams:x=>x,loadWorldInfo:async n=>store[n]||null}
+ SillyTavern.getContext=()=>live
+ const found=await books()
+ assert.deepEqual(found.map(b=>[b.id,b.owner,b.entries.length]),[['Main','Kai Moreau',2],['Chat','Remy',1]])
+ assert(usedByDefault(found[0],'Kai Moreau')&&!usedByDefault(found[1],'Kai Moreau')&&usedByDefault(found[1],'')&&!usedByDefault({owner:null},''))
+ const lore=pickLore(found,'Kai Moreau');assert.equal(lore.entries[0].title,'The Tidewrecks');assert.equal(pickLore(found,'Kai Moreau',30).entries.length<3,true)
+ const sent=profileRequest({name:'Kai Moreau',lore:lore.entries,who:null})[1].content
+ assert(sent.includes('Kai Moreau sings in a band.')&&sent.includes('Kai Moreau is shy.')&&!sent.includes('setvar')&&!sent.includes('@@'))
+ live={...live,characters:[{...card,data:{extensions:{world:'Gone'},character_book:{entries:[{keys:['a'],content:'Inside',enabled:true},{content:'No',enabled:false}]}}}]}
+ assert.deepEqual((await books())[0].entries.map(e=>e.text),['Inside'])
+ SillyTavern.getContext=base
+ const made=readProfile({genre:'Folk\n[x]',bio:'Two\n\nparts',members:[{name:'Kai',role:'voice'},'Bo'],background:null,invented:['town']})
+ assert.deepEqual([made.genre,made.members,made.background,made.bio],['Folk x','Kai — voice\nBo','','Two\n\nparts']);assert.throws(()=>readProfile({}))
+}
 // Sidecar, back catalog, careers and notes
 const {endpoint,readJson,ask,setSidecar,label}=await import('./sidecar.js')
 const {readCatalog,readIdeas,eventMarker,readNotes}=await import('./career.js')

@@ -1,10 +1,11 @@
-import {shell} from './shell.js?v=0.4.0'
+import {shell} from './shell.js?v=0.5.0'
 import {library} from './storage.js'
-import {formats,requestText} from './commentary.js?v=0.4.0'
-import {sidecar,setSidecar,label,profiles,models,ask,readJson} from './sidecar.js?v=0.4.0'
-import {catalogRequest,readCatalog,ideasRequest,readIdeas,eventMarker} from './career.js?v=0.4.0'
-import {catalog,clean,readLibrary,writeLibrary,artistOf,describe,songList,findSong,plain,drawnCover,newId,AFTERIMAGE,NOTES_KEY} from './library.js?v=0.4.0'
-import {story,setStory,hasChat,callboard,storyText,nowText,cast,people,writers,personaName,characterNames} from './story.js?v=0.4.0'
+import {formats,requestText} from './commentary.js?v=0.5.0'
+import {sidecar,setSidecar,label,profiles,models,ask,readJson} from './sidecar.js?v=0.5.0'
+import {books,pickLore,usedByDefault} from './lore.js?v=0.5.0'
+import {profileRequest,readProfile,PROFILE,catalogRequest,readCatalog,ideasRequest,readIdeas,eventMarker} from './career.js?v=0.5.0'
+import {catalog,clean,readLibrary,writeLibrary,artistOf,describe,songList,findSong,plain,drawnCover,newId,AFTERIMAGE,NOTES_KEY} from './library.js?v=0.5.0'
+import {story,setStory,hasChat,callboard,storyText,nowText,cast,people,writers,personaName,characterNames} from './story.js?v=0.5.0'
 
 export function createPlayer(onClose,onChange=()=>{}){
 const host=document.createElement('div')
@@ -96,6 +97,7 @@ if($('artistImage'))$('artistImage').onchange=e=>setPicture(e.target.files[0])
 if($('importArtist'))$('importArtist').onchange=e=>{importTo=e.target.value}
 main.querySelectorAll('[data-story]').forEach(el=>el.onchange=()=>changeStory(el))
 main.querySelectorAll('[data-side]').forEach(el=>el.onchange=()=>changeSidecar(el))
+main.querySelectorAll('[data-pro]').forEach(el=>el.onchange=()=>changeProfile(el))
 main.querySelectorAll('[data-draft]').forEach(el=>el.onchange=()=>{const [kind,i]=el.dataset.draft.split(':');draftCatalog[kind][i].skip=!el.checked})
 if($('batchFiles')){
  $('batchFiles').onchange=e=>scanLyrics(Array.from(e.target.files))
@@ -413,7 +415,7 @@ function artistPage(hero,listen){
  }).join('')
  const top=own.length?hero(sampler?8:own[0],place,esc(x.name),esc(x.tagline),(x.id===song().artist?listen:'')+btn('Discography','Album'))
   :'<h1>'+esc(x.name)+'</h1><p>'+esc(x.tagline)+'</p>'
- return artistBar(x.id)+top+(members||x.bio?'<article><em>In the studio</em>'+members+'<p>'+esc(x.bio)+'</p></article>':'')+
+ return artistBar(x.id)+top+(profilePanel()||'<div class=tools>'+B('Write a profile with AI','openProfile')+'</div>')+(members||x.bio?'<article><em>In the studio</em>'+members+'<p>'+esc(x.bio)+'</p></article>':'')+
  (sampler?'<h2>Three songs, two sides</h2>'+rows([4,11,8,12,1,14]):own.length?'<h2>Songs</h2>'+rows(own):'')+
  '<details '+(own.length?'':'open')+'><summary>Edit artist</summary>'+
  input('Name','aName',x.name)+input('Genre','aGenre',x.genre)+input('From','aOrigin',x.origin)+input('One-line description','aTagline',x.tagline)+
@@ -519,7 +521,7 @@ function sidecarChoice(){
 }
 function sidecarCard(s){
  const now=sidecar()
- return '<article id=sidecar><h2>Sidecar</h2><p>The model that writes back catalogs, career ideas, notes and commentary. Change it whenever you like. Your chat keeps its own model.</p><label>Write with'+sidecarChoice()+'</label>'+
+ return '<article id=sidecar><h2>Sidecar</h2><p>The model that writes artist profiles, back catalogs, career ideas, notes and commentary. Change it whenever you like. Your chat keeps its own model.</p><label>Write with'+sidecarChoice()+'</label>'+
  (now.mode==='custom'?'<label>Address<input type=text data-side=url value="'+esc(now.url)+'" placeholder="https://api.example.com/v1" autocapitalize=off autocorrect=off spellcheck=false></label>'+
  '<label>API key<input type=password data-side=key value="'+esc(now.key)+'" placeholder="Leave empty if it needs none" autocomplete=off></label>'+
  '<label>Model<input type=text data-side=model value="'+esc(now.model)+'" list=models placeholder="Model name" autocapitalize=off autocorrect=off spellcheck=false></label><datalist id=models>'+modelList.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>'+
@@ -604,6 +606,73 @@ function careerPanel(who){
  '<div class=tools>'+(writing==='ideas'?'<small>Thinking…</small>':B(found?'Other ideas':'What happens next?','writeIdeas'))+'</div><small>Sends their descriptions, songs, history and the last six messages to '+esc(label())+'.</small>'
 }
 
+// ───────────── artist profiles ─────────────
+let pro=null
+const OTHER='*someone else*'
+const proName=()=>(pro.who===OTHER?pro.name:pro.who).trim()
+const proBooks=()=>pro.books.filter(b=>pro.use[b.id]??usedByDefault(b,pro.who===OTHER?'':pro.who))
+/** Starts with whoever the page shows when they are in this chat, else with the character. */
+async function openProfile(){
+ const cast=[...characterNames(),personaName()].filter(Boolean),x=viewed(),here=cast.find(n=>plain(n)===plain(x.name))
+ const mine=pro={chat:chatId(),who:here||(x.id===AFTERIMAGE.id?cast[0]:'')||OTHER,name:here||x.id===AFTERIMAGE.id?'':x.name,notes:'',use:{},books:[],loading:true,draft:null}
+ draw();$('profile')?.scrollIntoView({block:'start'})
+ try{mine.books=await books()}catch(err){console.error('Resonance lorebooks',err);msg('The lorebooks could not be read.')}
+ mine.loading=false
+ if(pro===mine&&page==='Artist')draw()
+}
+function changeProfile(el){
+ if(!pro)return
+ const [kind,key]=[el.dataset.pro,el.value]
+ if(kind==='book')pro.use[el.name]=el.checked
+ else if(kind.startsWith('draft:'))return void(pro.draft[kind.slice(6)]=key)
+ else pro[kind]=key
+ if(kind==='who')pro.use={}
+ if(kind!=='notes')draw()
+}
+const writeProfile=()=>{
+ const name=proName()
+ if(!name)return msg('Say who the profile is for.')
+ const job=pro
+ return write('profile',async()=>{
+  const found=readProfile(readJson(await ask(profileRequest({name,current:known(name),lore:pickLore(proBooks(),name).entries,notes:pro.notes,who:hasChat()?cast(lib,T):null}),3500)))
+  return ()=>{if(pro===job)job.draft={name,...found}}
+ })
+}
+function saveProfile(){
+ const d=pro?.draft
+ if(!d)return
+ const name=d.name.trim()
+ if(!name)return msg('Give the artist a name.')
+ const old=known(name),id=old?.id||newId('a'),next={...old,id,name:old?.name||name}
+ for(const key of PROFILE)if(d[key].trim())next[key]=d[key].trim() // an empty box leaves the old text alone
+ lib=clean({...lib,artists:old?lib.artists.map(x=>x.id===id?next:x):[...lib.artists,next]})
+ viewing=id;importTo=id;pro=null
+ saveLibrary();onChange();draw();msg('Saved '+next.name)
+}
+function profilePanel(){
+ if(!pro)return ''
+ if(pro.chat!==chatId()){pro=null;return ''}
+ const d=pro.draft,close=B('Close','closeProfile')
+ if(d){
+  const old=known(d.name),field=(tag,key,title,hint='')=>'<label>'+title+(tag==='input'?'<input type=text data-pro="draft:'+key+'" value="'+esc(d[key])+'">':'<textarea data-pro="draft:'+key+'">'+esc(d[key])+'</textarea>')+(hint?'<small>'+hint+'</small>':'')+'</label>'
+  return '<article id=profile><h2>Review '+esc(d.name)+'</h2><p>Change anything you like before saving.</p>'+
+  field('input','name','Name')+field('input','genre','Genre')+field('input','origin','From')+field('input','tagline','One-line description')+field('textarea','members','Members, one per line')+
+  field('textarea','bio','Public story','The story’s AI can read this when you add the artist to a chat. Check it for spoilers.')+field('textarea','background','Private background','Used by Commentary Studio only. Never sent to the chat.')+
+  (d.invented.length?'<em>Made up to fill gaps</em><div class=chips>'+d.invented.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div>':'')+
+  (old?'<p>'+esc(old.name)+' is already in your library. Saving replaces these fields and keeps their songs and picture.</p>':'')+
+  '<div class=tools>'+(writing==='profile'?'<small>Writing the profile…</small>':B(old?'Update '+esc(old.name):'Save artist','saveProfile','hot')+B('Write again','writeProfile')+B('Back','backProfile')+close)+'</div></article>'
+ }
+ const people=[...new Set([...characterNames(),personaName()].filter(Boolean))],name=proName(),lore=pickLore(proBooks(),name)
+ const person=pro.who!==OTHER
+ return '<article id=profile><h2>Write a profile with AI</h2>'+
+ '<label>Who is it for?<select data-pro=who>'+people.map(n=>'<option value="'+esc(n)+'" '+(n===pro.who?'selected':'')+'>'+esc(n)+(n===personaName()?' (you)':'')+'</option>').join('')+'<option value="'+OTHER+'" '+(person?'':'selected')+'>A band or someone else…</option></select></label>'+
+ (person?'':'<label>Name<input type=text data-pro=name value="'+esc(pro.name)+'" placeholder="As it is written in the lore"></label>')+
+ '<em>Lorebooks</em>'+(pro.loading?'<small>Reading lorebooks…</small>':pro.books.length?pro.books.map(b=>'<label class=switch><span>'+esc(b.name)+'<small>'+esc(b.from)+' · '+b.entries.length+(b.entries.length===1?' entry':' entries')+'</small></span><input type=checkbox data-pro=book name="'+esc(b.id)+'" '+(proBooks().includes(b)?'checked':'')+'></label>').join(''):'<small>No lorebooks are attached to this character, persona or chat.</small>')+
+ '<label>Anything it should know or do (optional)<textarea data-pro=notes placeholder="Shoegaze, still unsigned, hates interviews">'+esc(pro.notes)+'</textarea></label>'+
+ '<div class=tools>'+(writing==='profile'?'<small>Writing the profile…</small>':B('Write profile','writeProfile','hot')+close)+'</div>'+
+ '<small>Sends '+(person?'their description':'the name')+', the scenario, songs and events so far, any profile they already have'+(lore.entries.length?', and '+(lore.entries.length<lore.total?lore.entries.length+' of '+lore.total+' lorebook entries (the most relevant that fit':lore.total+' lorebook '+(lore.total===1?'entry':'entries')+' (')+(lore.entries.length<lore.total?', ':'')+'about '+Math.ceil(lore.size/3.6)+' tokens)':'')+' to '+esc(label())+'. You can change the model under Sidecar in Studio.</small></article>'
+}
+
 function chatSong(x){
  const known=[...x.credits.map(c=>c.role[0].toUpperCase()+c.role.slice(1)+' by '+c.who.join(', ')),x.subject&&'About '+x.subject,x.heard.length&&'Heard by '+x.heard.join(', '),x.knows.length&&x.knows.join(', ')+(x.knows.length>1?' know':' knows')+' who it is about'].filter(Boolean)
  return '<div class=sheet><b>'+esc(x.t)+'</b><small>by '+esc(x.by.join(' & '))+(x.starter?[x.album,x.year].filter(Boolean).map(y=>' · '+esc(y)).join('')+(x.out?'':' · unreleased'):'')+'</small>'+(x.about?'<p>'+esc(x.about)+'</p>':'')+(x.lines.length?'<i>'+esc(x.lines.join('\n'))+'</i>':'')+(known.length?'<div class=chips>'+known.map(y=>'<span>'+esc(y)+'</span>').join('')+'</div>':'')+removeStarter('songs',x)+'</div>'
@@ -647,7 +716,7 @@ function changeStory(el){
 }
 
 const actions={
- loadModels,testSidecar,writeCatalog,writeIdeas,keepCatalog:()=>keepCatalog(false),keepCatalogAll:()=>keepCatalog(true),dropCatalog:()=>{draftCatalog=null;draw()},
+ openProfile,writeProfile,saveProfile,backProfile:()=>{pro.draft=null;draw()},closeProfile:()=>{pro=null;draw()},loadModels,testSidecar,writeCatalog,writeIdeas,keepCatalog:()=>keepCatalog(false),keepCatalogAll:()=>keepCatalog(true),dropCatalog:()=>{draftCatalog=null;draw()},
  applyBatch,cancelBatch:()=>{batch=[];batchStatus='';draw()},
  share,
  annotate:()=>{choosing=!choosing;draw();if(choosing)main.querySelector('[data-action^="line:"]')?.scrollIntoView({block:'center'})},
