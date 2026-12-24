@@ -1,4 +1,4 @@
-# Resonance · 0.3.1 (Native)
+# Resonance · 0.3.2 (Native)
 
 A music library and player inside SillyTavern, for musician RPs and anything else with a soundtrack. It comes with the Afterimage sampler as its first artist. No iframe, server plugin or preset edits.
 
@@ -20,7 +20,11 @@ Off for every chat until you turn it on in Resonance → Story. Then the narrato
 
 Your notes, commentary, private background and audio are never sent to the chat. Lyrics are sent only if you share them, and only for the song that is playing.
 
-**Use current persona** makes whoever you are playing a musician too. There is nothing to upload: the narrator works from your persona description and makes up songs and lyrics as the story needs them. They are collected from this chat's markers, so they stay canon, and a swiped or deleted reply takes its songs with it. Keep Song cards on. Tap Add to library on a card to keep a song beyond this chat.
+**Use current persona** and **Use current character** make either of you, or both, musicians. In a group chat the second switch covers everyone in it. There is nothing to upload: the narrator works from each description and makes up songs and lyrics as the story needs them, and is told to keep each writer's voice separate.
+
+The songs are collected from this chat's markers, so they stay canon, and a swiped or deleted reply takes its songs with it. Keep Song cards on. Each song remembers who wrote it, including co-writes, who it is about, who has heard it and who has worked it out. **They are making music together** covers a producer, co-writer, engineer or player on your project, on theirs, or a record you make as equals. Songs remember those credits too. Working on a song counts as hearing it, but not as knowing who it is about.
+
+If a card has no credit, it asks whose it is. Tap Add to library to keep a song beyond this chat.
 
 The narrator can write these markers, and so can you. Each is drawn as a card, and stays as plain text in the saved chat:
 
@@ -29,7 +33,9 @@ The narrator can write these markers, and so can you. Each is drawn as a card, a
 | `[Resonance: Artist — Song title]` | Plays the song |
 | `[Resonance lyric: Song title — line / line]` | Keep the lyrics in your library |
 | `[Resonance set: Venue — Song / Song]` | Plays the set in order |
-| `[Resonance new: Song title — what it is — by Artist]` | Adds it as an unreleased song. The credit is optional |
+| `[Resonance new: Song title — what it is — about Name — by Artist]` | Adds it as an unreleased song. Everything after the title is optional. Credits such as `produced by Name` or `co-written by Name` go before `by Artist` |
+| `[Resonance heard: Song title — Name]` | Records who has heard it |
+| `[Resonance knows: Song title — Name]` | Records who knows what it is about |
 
 **Let the scene start and change the music** plays a song by itself when a new reply starts one you have a recording of.
 

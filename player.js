@@ -1,8 +1,8 @@
-import {shell} from './shell.js?v=0.3.1'
+import {shell} from './shell.js?v=0.3.2'
 import {library} from './storage.js'
-import {formats,profiles,requestText,generate} from './commentary.js?v=0.3.1'
-import {catalog,clean,readLibrary,writeLibrary,artistOf,describe,songList,findSong,plain,drawnCover,newId,AFTERIMAGE,NOTES_KEY} from './library.js?v=0.3.1'
-import {story,setStory,hasChat,callboard,storyText,nowText,persona,personaName} from './story.js?v=0.3.1'
+import {formats,profiles,requestText,generate} from './commentary.js?v=0.3.2'
+import {catalog,clean,readLibrary,writeLibrary,artistOf,describe,songList,findSong,plain,drawnCover,newId,AFTERIMAGE,NOTES_KEY} from './library.js?v=0.3.2'
+import {story,setStory,hasChat,callboard,storyText,nowText,cast,people,writers,personaName,characterNames} from './story.js?v=0.3.2'
 
 export function createPlayer(onClose,onChange=()=>{}){
 const host=document.createElement('div')
@@ -46,7 +46,7 @@ function step(n){
  }
  go('Studio')
 }
-a.onended=()=>step(1);a.onplay=a.onpause=()=>{$('play').textContent=a.paused?'▶':'Ⅱ';if($('big'))$('big').textContent=a.paused?'▶ Play':'Ⅱ Pause';mediaInfo();onChange()}
+a.onended=()=>step(1);a.onplay=a.onpause=()=>{$('play').textContent=a.paused?'▶︎':'Ⅱ';if($('big'))$('big').textContent=a.paused?'▶︎ Play':'Ⅱ Pause';panel.classList?.toggle('playing',!a.paused);mediaInfo();onChange()}
 // Lock screen and headphone buttons.
 function mediaInfo(){
  const m=globalThis.navigator?.mediaSession
@@ -58,8 +58,8 @@ for(const [name,run] of [['play',()=>start()],['pause',()=>a.pause()],['previous
  try{globalThis.navigator?.mediaSession?.setActionHandler(name,run)}catch{}
 }
 $('seek').oninput=e=>{if(a.duration)a.currentTime=a.duration*e.target.value/1000}
-a.ontimeupdate=()=>{$('clock').textContent=time(a.currentTime)+' / '+(a.duration?time(a.duration):song().m);$('seek').value=a.duration?a.currentTime/a.duration*1000:0}
-function rows(ids){return ids.map(i=>'<div class=row><button class="flex grow '+(i===k?'on':'')+'" data-action="pick('+i+',null,true)"><img src="'+T[i].img+'"><span>'+(T[i].src?'▶　':'')+esc(T[i].t)+(T[i].secret?'<span class=tag>Unreleased</span>':'')+'</span></button><small>'+esc(T[i].m)+'</small>'+B('Notes',"pick("+i+",'Notes')",'')+'</div>').join('')}
+a.ontimeupdate=()=>{$('clock').textContent=time(a.currentTime)+' / '+(a.duration?time(a.duration):song().m);$('seek').value=a.duration?a.currentTime/a.duration*1000:0;$('seek').style?.setProperty('--p',$('seek').value/10+'%')}
+function rows(ids){return ids.map(i=>'<div class=row><button class="flex grow '+(i===k?'on':'')+'" data-action="pick('+i+',null,true)"><img src="'+T[i].img+'"><span>'+(T[i].src?(i===k?'<span class=eq aria-hidden=true><i></i><i></i><i></i></span>':'▶︎　'):'')+esc(T[i].t)+(T[i].secret?'<span class=tag>Unreleased</span>':'')+'</span></button><small>'+esc(T[i].m)+'</small>'+B('Notes',"pick("+i+",'Notes')",'')+'</div>').join('')}
 let ids=()=>T.map((_,i)=>i),mine=(id=song().artist)=>ids().filter(i=>T[i].artist===id)
 function album(id=song().artist){
  const own=mine(id)
@@ -67,11 +67,13 @@ function album(id=song().artist){
 }
 function grid(arr){return '<div class=grid>'+arr.map(i=>B('<img src="'+T[i].img+'"><b>'+esc(T[i].t)+'</b><small>'+esc(T[i].m?T[i].m+' · ':'')+esc(artist(T[i]).name)+'</small>',"pick("+i+",'Player',true)",'')).join('')+'</div>'}
 
-let nav=p=>B(p,"go('"+p+"')",page==p?'on':''),btn=(s,p)=>B(s,"go('"+p+"')")
+const ICONS={Home:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',Artist:'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',Album:'M12 21a9 9 0 100-18 9 9 0 000 18zM12 14a2 2 0 100-4 2 2 0 000 4z',Lyrics:'M5 6h14M5 11h14M5 16h9',Studio:'M7 4v9M7 17v3M17 4v3M17 11v9M12 4v5M12 13v7M5 15h4M15 9h4M10 11h4',Story:'M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14'}
+let nav=p=>B('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+ICONS[p]+'"/></svg>'+p,"go('"+p+"')",page==p?'on':''),btn=(s,p)=>B(s,"go('"+p+"')")
 function draw(){
-let s=song(),d=data(),t=esc(s.t),related=mine().filter(i=>i!=k&&T[i].t.split(' (')[0]==s.t.split(' (')[0]),cover='<img class=cover src="'+s.img+'">',choose='<select aria-label="Recording" id="recording">'+T.map((x,i)=>'<option value="'+i+'" '+(k==i?'selected':'')+'>'+esc(x.t)+'</option>').join('')+'</select>',hero=(i,l,h,b,c)=>'<section><img src="'+T[i].img+'"><em>'+l+'</em><h1>'+h+'</h1><p>'+b+'</p><div class=tools>'+c+'</div></section>',listen=B('▶　Play set','playSet','hot'),play='<button id=big class=hot data-action="toggle()">'+(a.paused?'▶ Play':'Ⅱ Pause')+'</button>'
+let s=song(),d=data(),t=esc(s.t),related=mine().filter(i=>i!=k&&T[i].t.split(' (')[0]==s.t.split(' (')[0]),cover='<img class=cover src="'+s.img+'">',choose='<select aria-label="Recording" id="recording">'+T.map((x,i)=>'<option value="'+i+'" '+(k==i?'selected':'')+'>'+esc(x.t)+'</option>').join('')+'</select>',hero=(i,l,h,b,c)=>'<section><img src="'+T[i].img+'"><em>'+l+'</em><h1>'+h+'</h1><p>'+b+'</p><div class=tools>'+c+'</div></section>',listen=B('▶︎　Play set','playSet','hot'),play='<button id=big class=hot data-action="toggle()">'+(a.paused?'▶︎ Play':'Ⅱ Pause')+'</button>'
 ui.querySelector('nav').innerHTML=['Home','Artist','Album','Lyrics','Studio','Story'].map(nav).join('')
 $('art').src=s.img;$('titlebar').textContent=s.t;$('who').textContent=artist().name
+const glow=ui.querySelector('#glow').style;if(glow)glow.backgroundImage='url("'+s.img+'")'
 const who=esc(artist().name),sampler=s.artist===AFTERIMAGE.id,own=mine()
 let h=''
 if(page=='Home')h=artistBar()+(!sampler?hero(own[0]??k,'In rotation',who,esc(artist().tagline),listen+btn('Explore artist','Artist'))+(own.length?'<h2>Songs</h2>'+grid(own.slice(0,5))+(own.length>5?'<h2>More songs</h2>'+rows(own.slice(5)):''):''):hero(4,'In rotation　/　Vol. 03',who,'Listener Sampler　·　11 tracks + 5 bonus cuts',listen+btn('Explore artist','Artist'))+'<h2>From the main set</h2>'+grid([4,1,9,7,10])+'<h2>After hours & alternate takes</h2>'+rows([11,12,13,14,15]))
@@ -256,7 +258,7 @@ async function importAudio(input){
  }finally{
   importing=false
   saveLibrary()
-  report=count+' of '+files.length+' loaded.'+(errors.length?'\n'+errors.join('\n'):' Tap ▶ below to listen.')
+  report=count+' of '+files.length+' loaded.'+(errors.length?'\n'+errors.join('\n'):' Tap ▶︎ below to listen.')
   if(page==='Studio')draw()
   else msg(count+' loaded. See Studio for details.')
  }
@@ -502,18 +504,29 @@ async function restoreBackup(file){
 }
 
 // ───────────── story ─────────────
-const nowPlaying=()=>({song:song(),playing:!a.paused&&Boolean(song().src),lines:D[song().v]?.lines||[]})
+const nowPlaying=()=>({song:song(),artist:artist().name,playing:!a.paused&&Boolean(song().src),lines:D[song().v]?.lines||[]})
+function chatSong(x){
+ const known=[...x.credits.map(c=>c.role[0].toUpperCase()+c.role.slice(1)+' by '+c.who.join(', ')),x.subject&&'About '+x.subject,x.heard.length&&'Heard by '+x.heard.join(', '),x.knows.length&&x.knows.join(', ')+(x.knows.length>1?' know':' knows')+' who it is about'].filter(Boolean)
+ return '<div class=sheet><b>'+esc(x.t)+'</b><small>by '+esc(x.by.join(' & '))+'</small>'+(x.about?'<p>'+esc(x.about)+'</p>':'')+(x.lines.length?'<i>'+esc(x.lines.join('\n'))+'</i>':'')+(known.length?'<div class=chips>'+known.map(y=>'<span>'+esc(y)+'</span>').join('')+'</div>':'')+'</div>'
+}
 function storyPage(){
  const head='<em>Story</em><h1>Music in this chat</h1>'
  if(!hasChat())return head+'<p>Open a chat, then come back here to bring your artists into the story.</p>'
- const s=story(),cb=callboard(),me=persona(s)
- const box=(key,label,hint)=>'<label><input type=checkbox data-story="'+key+'" '+(s[key]?'checked':'')+'>'+label+'<small>'+hint+'</small></label>'
- const text=[storyText(lib,T,s,cb,me),nowText(lib,s,nowPlaying())].filter(Boolean).join('\n\n')
+ const s=story(),cb=callboard(),who=cast(lib,T,s)
+ const box=(key,label,hint)=>'<label class=switch><span>'+label+'<small>'+hint+'</small></span><input type=checkbox data-story="'+key+'" '+(s[key]?'checked':'')+'></label>'
+ const text=[storyText(lib,T,s,cb,who),nowText(lib,s,nowPlaying())].filter(Boolean).join('\n\n')
  return head+'<p>When this is on, the text at the bottom of this page goes to your AI provider with every reply in this chat. Notes, commentary, private background and audio never do.</p>'+
  '<article>'+box('on','Use my music in this chat','Off for every new chat until you turn it on.')+'</article>'+
- (!s.on?'':'<article><h2>You</h2>'+box('persona','Use current persona',esc(personaName()||'Your persona')+' is a musician too. The AI works from your persona description and makes up the songs and lyrics. Nothing to upload.')+
- (me?(me.songs.length?'<em>Songs so far in this chat</em>'+me.songs.map(x=>'<p><b>'+esc(x.t)+'</b>'+(x.about?'　'+esc(x.about):'')+(x.lines.length?'\n'+esc(x.lines.join('\n')):'')+'</p>').join(''):'<small>Songs show up here as the story creates them.</small>')+(s.cards?'':'<small>Turn on Song cards below so the songs are remembered.</small>'):'')+'</article>'+
- '<article><h2>Artists in this story</h2>'+lib.artists.map(x=>'<label><input type=checkbox data-story=artists value="'+esc(x.id)+'" '+(s.artists.includes(x.id)?'checked':'')+'>'+esc(x.name)+'<small>'+mine(x.id).length+' songs</small></label>').join('')+'</article>'+
+ (!s.on?'':'<article><h2>Musicians in this story</h2>'+
+ box('persona','Use current persona',esc(personaName()||'Your persona')+' is a musician.')+
+ box('char',characterNames().length>1?'Use the characters in this group':'Use current character',esc(characterNames().join(', ')||'The character')+(characterNames().length>1?' are musicians.':' is a musician.'))+
+ '<p>The AI works from each description and makes up their songs and lyrics. Nothing to upload.</p>'+
+ (who?(who.songs.length?'<em>Songs so far in this chat</em>'+'<div class=songs>'+who.songs.map(chatSong).join('')+'</div>':'<small>Songs show up here as the story creates them.</small>')+(s.cards?'':'<small>Turn on Song cards below so the songs are remembered.</small>'):'')+'</article>'+
+ (who&&characterNames().length?'<article><h2>Working together</h2>'+box('project','They are making music together','For a producer, co-writer, engineer, player, or an equal partner.')+
+ (s.project?'<label>Whose project is it?<select data-story=projectLead>'+[['user',personaName()||'You'],['char',characterNames().join(' & ')],['both','Both of us']].map(([v,l])=>'<option value='+v+' '+(s.projectLead===v?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>'+
+ '<label>'+(s.projectLead==='both'?'Who does what (optional)':'What '+esc(s.projectLead==='char'?personaName()||'you':characterNames().join(' & '))+(s.projectLead==='user'&&characterNames().length>1?' do':' does')+' on it (optional)')+'<input type=text data-story=projectRoles value="'+esc(s.projectRoles)+'" placeholder="Producer and co-writer"></label>'+
+ '<label>Project title (optional)<input type=text data-story=projectTitle value="'+esc(s.projectTitle)+'" placeholder="Album, EP or single"></label><small>Leave these empty and the AI works them out from your descriptions and the story.</small>':'')+'</article>':'')+
+ '<article><h2>Artists in this story</h2>'+lib.artists.map(x=>'<label class=switch><span>'+esc(x.name)+'<small>'+mine(x.id).length+' songs</small></span><input type=checkbox data-story=artists value="'+esc(x.id)+'" '+(s.artists.includes(x.id)?'checked':'')+'></label>').join('')+'</article>'+
  '<article><h2>In the scene</h2>'+
  '<label>While a song plays here<select data-story=hear>'+[['scene','Characters can hear it'],['mood','It only sets the mood'],['off','Do not tell the story']].map(([v,l])=>'<option value='+v+' '+(s.hear===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
  (s.hear==='scene'?box('lyrics','Share the lyrics of the song that is playing','Only that song, only while it plays.'):'')+
@@ -527,7 +540,7 @@ function changeStory(el){
  let value=el.type==='checkbox'?el.checked:el.value
  if(field==='artists')value=el.checked?[...new Set([...s.artists,el.value])]:s.artists.filter(x=>x!==el.value)
  const patch={[field]:value}
- if(field==='on'&&value&&!s.artists.length&&!s.persona)patch.artists=[song().artist]
+ if(field==='on'&&value&&!s.artists.length&&!s.persona&&!s.char)patch.artists=[song().artist]
  if(!setStory(patch))return msg('Open a chat first.')
  onChange();draw()
 }
@@ -582,6 +595,7 @@ return {
  get songs(){return T},
  now:nowPlaying,
  toggle,next:()=>step(1),pause:()=>a.pause(),
+ cover:(title,by)=>T[find(title,by)]?.img||'',
  is:(title,by)=>find(title,by)===k,
  has:(title,by)=>{const i=find(title,by);return i<0?null:Boolean(T[i].src)},
  /** Plays without opening the player. False when there is no recording here. */
@@ -626,14 +640,19 @@ return {
   if(!song().src)msg('Add this MP3 in Studio to listen.')
  }
 }}
-// `by` is an artist's id or name. The persona gets a library entry the first time a song is kept.
+// `by` is an artist's id or name. A musician from the cast, or a pair of them, gets a library entry
+// the first time a song is kept.
 function known(by){return lib.artists.find(x=>x.id===by||plain(x.name)===plain(by))}
-function credited(by){return known(by)?.name||''}
+function fromCast(by){
+ const names=people().map(x=>x.name)
+ return by&&writers(by,names).some(x=>names.includes(x))?writers(by,names).join(' & '):''
+}
+function credited(by){return known(by)?.name||fromCast(by)}
 function artistNamed(by){
- const found=known(by)
- if(found||!by||plain(by)!==plain(personaName()))return found?.id
+ const name=fromCast(by),found=known(by)||(name&&known(name))
+ if(found||!name)return found?.id
  const id=newId('a')
- lib=clean({...lib,artists:[...lib.artists,{id,name:by}]})
+ lib=clean({...lib,artists:[...lib.artists,{id,name}]})
  return id
 }
 // Leaves whatever is playing alone.

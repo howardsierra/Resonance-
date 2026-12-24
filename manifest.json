@@ -1,10 +1,10 @@
 {
   "display_name": "Resonance",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "author": "Sierra",
   "loading_order": 110,
   "requires": [],
   "optional": [],
-  "js": "resonance-native-031.js",
-  "css": "resonance.css"
+  "js": "resonance-native-032.js",
+  "css": "resonance-032.css"
 }

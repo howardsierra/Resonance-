@@ -121,16 +121,44 @@ assert.equal(markers(spoken('<think>[Resonance: A — B]</think>hi')).length,0)
 const nova=requestText(now.song,{},'',lib.artists[1])
 assert(!JSON.stringify(nova).includes('Malachi'));assert(JSON.stringify(nova).includes('HIDDEN'))
 assert(JSON.stringify(requestText(catalog[0],{},'',lib.artists[0])).includes('English literature'))
-// The persona as a musician: songs come from the chat, and follow swipes and deletions
-const {personaSongs}=await import('./story.js')
-const chat=[{mes:'[Resonance new: Ash — a slow one — by Remy]\n[Resonance new: Rust — theirs — by Nova]\n[Resonance: Remy — Kerosene]'},
- {mes:'[Resonance lyric: Ash — one / two]'},{is_user:true,mes:'[Resonance new: Mine — a hook]'},{mes:'[Resonance new: Stray — whose]'},{mes:'[Resonance new: Ash — out as a single — by Remy]'}]
-const own=personaSongs(chat,'Remy')
-assert.deepEqual(own.map(x=>x.t),['Ash','Kerosene','Mine']);assert.equal(own[0].about,'out as a single');assert.deepEqual(own[0].lines,['one','two'])
-assert(personaSongs(chat,'Remy',true).some(x=>x.t==='Stray'));assert.deepEqual(personaSongs(chat.slice(1),'Remy').map(x=>x.t),['Mine','Ash']);assert.equal(personaSongs(chat,'').length,0)
-const solo={...on,artists:[]},meText=storyText(lib,songs,solo,{},{name:'Remy',songs:own})
-assert(meText.includes('Remy IS A MUSICIAN')&&meText.includes('"Ash": out as a single (words so far: one / two)')&&meText.includes('stays with the user')&&!meText.includes('Afterimage'))
-assert(!storyText(lib,songs,solo,{impersonate:true},{name:'Remy',songs:[]}).includes('stays with the user'))
+// Musicians in the cast: songs come from the chat, and follow swipes and deletions
+const {castSongs,writers,withCredit}=await import('./story.js')
+const remy={name:'Remy',user:true},kai={name:'Kai Moreau'},both=[remy,kai]
+const read=(list,who=both,taken)=>castSongs(list.map(m=>typeof m==='string'?{mes:m}:m),who,taken)
+const chat=['[Resonance new: Ash — a slow one — about Kai — by Remy]\n[Resonance new: Rust — theirs — by Kai]\n[Resonance: Remy — Kerosene]',
+ '[Resonance lyric: Ash — one / two]',{is_user:true,mes:'[Resonance new: Mine — a hook]'},'[Resonance new: Stray — whose]','[Resonance new: Ash — out as a single — by Remy]',
+ '[Resonance new: Twice — a duet — by Remy & Kai]\n[Resonance heard: Ash — Kai]','[Resonance knows: Ash — Kai]']
+const got=read(chat).songs,ash=got[0]
+assert.deepEqual(got.map(x=>x.t+':'+x.by.join('+')),['Ash:Remy','Rust:Kai Moreau','Kerosene:Remy','Mine:Remy','Twice:Remy+Kai Moreau'])
+assert.deepEqual([ash.about,ash.subject,ash.lines,ash.heard,ash.knows],['out as a single','Kai Moreau',['one','two'],['Kai Moreau'],['Kai Moreau']])
+assert(!read(['[Resonance new: Stray — whose]'],[remy]).songs.length,'uncredited songs are never guessed as the user’s')
+assert.deepEqual(read(chat,[remy]).songs.map(x=>x.t),['Ash','Kerosene','Mine','Twice'])
+// The same title by two people: an uncredited line belongs to neither
+const twin=read(['[Resonance new: Ash — a — by Remy]\n[Resonance new: Ash — b — by Kai]','[Resonance lyric: Ash — whose line]','[Resonance lyric: Ash — kai line — by Kai]']).songs
+assert.deepEqual(twin.map(x=>x.lines),[[],['kai line']])
+const shared=read(['[Resonance new: Glutton — a cover — by Remy]','[Resonance lyric: Glutton — line]'],both,[{t:'Glutton'}]).songs
+assert.deepEqual(shared[0].lines,[]);assert.deepEqual(read(['[Resonance heard: Glutton — Kai]'],both,[{t:'Glutton'}]).facts.get('glutton').heard,['Kai Moreau'])
+assert.deepEqual(writers('Remy feat. Dana',['Remy']),['Remy','Dana']);assert.deepEqual(writers('Hall & Oates',['Hall & Oates']),['Hall & Oates'])
+assert.equal(markers('[Resonance new: X — a song about home — about time]')[0].subject,'')
+assert.equal(withCredit('a [Resonance new: Stray — whose] b','new','stray','Kai'),'a [Resonance new: Stray — whose — by Kai] b')
+assert.equal(withCredit('[Resonance new: Stray — by Kai]','new','Stray','Remy'),null)
+// Someone who worked on it: credited and has heard it, but is not the artist and is not told who it is about
+const worked='[Resonance new: Low Tide — a confession — about Kai — produced and mixed by Kai — co-written by Dana Fox — by Remy]'
+const made=castSongs([{mes:worked}],[remy],[],['Kai Moreau']).songs[0]
+assert.deepEqual([made.by,made.heard,made.knows,made.subject],[['Remy'],['Kai Moreau','Dana Fox'],[],'Kai Moreau'])
+assert.deepEqual(made.credits,[{role:'produced and mixed',who:['Kai Moreau']},{role:'co-written',who:['Dana Fox']}])
+assert.equal(castSongs([{mes:worked}],[kai]).songs.length,0,'a producer credit does not make it their song')
+const {projectOf}=await import('./story.js'),context=SillyTavern.getContext
+SillyTavern.getContext=()=>({...context(),name1:'Remy',name2:'Kai Moreau'})
+const deal={project:true,projectLead:'user',projectRoles:'producer',projectTitle:'Saltwater'},project=projectOf(deal)
+const work=storyText(lib,songs,{...on,artists:[]},{},{people:[remy],songs:[made],facts:new Map(),project})
+assert(work.includes('Kai Moreau works on Remy\'s project, "Saltwater". Role: producer.')&&work.includes('produced and mixed by Kai Moreau')&&work.includes('Offer options and wait'))
+assert(storyText(lib,songs,on,{impersonate:true},{people:[remy],songs:[],facts:new Map(),project:projectOf({...deal,projectLead:'both'})}).includes('as equals'))
+assert.equal(projectOf({...deal,project:false}),null);SillyTavern.getContext=context
+const solo={...on,artists:[]},meText=storyText(lib,songs,solo,{},{people:both,...read(chat)})
+assert(meText.includes('Remy and Kai Moreau ARE MUSICIANS')&&meText.includes('SEPARATE VOICES')&&meText.includes('stays with the user')&&!meText.includes('Afterimage'))
+assert(meText.includes('"Ash" by Remy: out as a single (about Kai Moreau; heard by Kai Moreau; who it is about is known to Kai Moreau) (words so far: one / two)'))
+assert(!storyText(lib,songs,solo,{impersonate:true},{people:[remy],songs:[],facts:new Map()}).includes('stays with the user'))
 assert(!storyText(lib,songs,solo).includes('MUSICIAN'))
 files.set('old.mp3',{v:'old.mp3',t:'Old import',m:'1:00',blob:new Blob(['x'])})
 const p=createPlayer(()=>{});await p.ready
