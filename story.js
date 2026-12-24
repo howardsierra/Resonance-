@@ -1,6 +1,6 @@
 // The link between the music and the current chat: what the model is told, the markers it may
 // write, and how both follow the CALLBOARD preset when it is loaded. Off until switched on per chat.
-import {artistOf,plain} from './library.js?v=0.3.2'
+import {artistOf,plain} from './library.js?v=0.4.0'
 
 const META='resonance'
 const CANON='resonance_story',NOW='resonance_now'
@@ -8,7 +8,7 @@ const ctx=()=>globalThis.SillyTavern?.getContext?.()
 
 // ───────────────────────────── per-chat choices ─────────────────────────────
 
-const DEFAULTS={on:false,artists:[],cards:true,hear:'scene',lyrics:false,follow:false,persona:false,char:false,project:false,projectTitle:'',projectLead:'user',projectRoles:''}
+const DEFAULTS={on:false,artists:[],cards:true,hear:'scene',lyrics:false,follow:false,persona:false,char:false,project:false,projectTitle:'',projectLead:'user',projectRoles:'',career:false,keeper:false,starter:null}
 export const hasChat=()=>Boolean(ctx()?.getCurrentChatId?.())
 export const story=()=>({...DEFAULTS,...(ctx()?.chatMetadata?.[META]||{})})
 export function setStory(patch){
@@ -77,17 +77,29 @@ export function writers(by,names){
  * takes its songs with it, and a branch keeps its own. A song without a credit is nobody's until
  * someone is named, except in the user's own messages. `taken` lists the songs of artists in the
  * library, so their titles are never mistaken for the cast's.
- * Returns {songs,facts}; facts hold who heard a library song and who knows what it is about.
+ * `artists` names library artists in the story, whose careers are followed too. `starter` is the back
+ * catalog kept for this chat. Returns {songs,facts,events}; facts hold who heard a library song and
+ * who knows what it is about.
  */
-export function castSongs(chat,cast,taken=[],others=[]){
- const own=cast.map(x=>x.name),names=[...own,...others.filter(n=>!own.some(x=>plain(x)===plain(n)))],me=cast.find(x=>x.user)?.name,songs=[],facts=new Map()
+export function castSongs(chat,cast,taken=[],others=[],{artists=[],starter=null}={}){
+ const own=cast.map(x=>x.name),names=[...own,...others.filter(n=>!own.some(x=>plain(x)===plain(n)))],me=cast.find(x=>x.user)?.name,songs=[],facts=new Map(),events=[]
  const add=(list,values)=>{for(const v of values)if(v&&!list.some(x=>plain(x)===plain(v)))list.push(v)}
- if(!own.length)return {songs,facts}
+ if(!own.length&&!artists.length)return {songs,facts,events}
+ for(const x of starter?.songs||[])if(x.by.some(n=>own.includes(n)))songs.push({...x,by:[...x.by],lines:[],heard:[],knows:[],credits:[],starter:x})
+ for(const x of starter?.events||[])if(x.who.some(n=>own.includes(n)))events.push({...x,starter:x})
+ const followed=[...own,...artists]
  const library=new Set(taken.map(x=>plain(x.t)))
  for(const m of chat||[]){
-  if(m?.is_system||!m?.mes?.includes('[Resonance'))continue
-  for(const c of markers(spoken(m.mes))){
+  // Notes from the sidecar sit in the message's extra data, so they follow its swipes.
+  const text=m?.is_system?'':spoken(m?.mes)+'\n'+(m?.extra?.resonance||'')
+  if(!text.includes('[Resonance'))continue
+  for(const c of markers(text)){
    if(c.kind==='set')continue
+   if(c.kind==='career'){
+    const who=writers(c.who,[...names,...artists])
+    if(who.some(n=>followed.includes(n))&&!events.some(x=>plain(x.what)===plain(c.title)&&x.who.some(n=>who.includes(n))))events.push({who,what:c.title,detail:c.detail})
+    continue
+   }
    const key=plain(c.title),same=songs.filter(x=>plain(x.t)===key)
    if(!key)continue
    if(c.kind==='heard'||c.kind==='knows'){
@@ -121,12 +133,12 @@ export function castSongs(chat,cast,taken=[],others=[]){
    if(c.kind==='lyric')for(const l of c.lines)if(!song.lines.includes(l))song.lines.push(l)
   }
  }
- return {songs,facts}
+ return {songs,facts,events}
 }
-/** The cast for storyText, or null when nobody is switched on. */
+/** The cast for storyText, or null when nobody is switched on and no career is followed. */
 export function cast(lib,songs,s=story()){
- const who=people(s)
- return who.length?{people:who,...castSongs(ctx()?.chat,who,songs.filter(x=>s.artists.includes(x.artist)),characterNames()),project:projectOf(s)}:null
+ const who=people(s),artists=s.career?lib.artists.filter(a=>s.artists.includes(a.id)).map(a=>a.name):[]
+ return who.length||artists.length?{people:who,...castSongs(ctx()?.chat,who,songs.filter(x=>s.artists.includes(x.artist)),characterNames(),{artists,starter:s.starter}),career:s.career,project:who.length?projectOf(s):null}:null
 }
 /** Writes a missing credit into a raw message. Returns the new text, or null when there is nothing to credit. */
 export function withCredit(mes,kind,title,by){
@@ -153,7 +165,20 @@ function projectText(p,me,cb){
  return out.join(' ')
 }
 
-const MAX_OWN=40
+const MAX_EVENTS=14
+function careerText(c,s,cb){
+ const me=c.people.find(x=>x.user),out=[]
+ if(c.events.length){
+  out.push('CAREERS SO FAR, oldest first:')
+  for(const x of c.events.slice(-MAX_EVENTS))out.push('- '+x.who.join(' & ')+': '+x.what+(x.detail?' ('+clip(x.detail,160)+')':''))
+ }
+ out.push('CAREERS KEEP MOVING. When the story has room, let something happen to a musician in it: a release, a chart position, a review, a booking, a tour date, a nomination, a cancelled show, a leak, a call from the label. It must follow from what they have done and fit their level of fame and era. Mix good news with bad, and keep most of it small. Most replies have none. News reaches people through someone or something in the scene, and what happened before still counts.'+(cb.fame||cb.surfaces?' Press pages and feeds can report it, and get it partly wrong.':'')+(cb.pureHtml?' Tell it through the artifacts.':''))
+ if(me)out.push('How '+me.name+' answers an offer or a setback is up to the user'+(cb.impersonate?', unless they leave it open.':'.'))
+ if(s.cards)out.push('Mark each one: [Resonance career: Name — what happened — detail]')
+ return out.join('\n')
+}
+
+const MAX_OWN=60
 const credited=x=>(x.credits||[]).map(c=>c.role+' by '+c.who.join(', ')).join(', ')
 const knowledge=x=>[credited(x),x.subject&&'about '+x.subject,x.heard?.length&&'heard by '+x.heard.join(', '),x.knows?.length&&'who it is about is known to '+x.knows.join(', ')].filter(Boolean).join('; ')
 function castText(lib,songs,c,s,cb){
@@ -175,7 +200,7 @@ function castText(lib,songs,c,s,cb){
   out.push('Their songs so far. These are canon:')
   for(const x of own.slice(-MAX_OWN)){
    const known=knowledge(x)
-   out.push('- "'+x.t+'" by '+x.by.join(' & ')+(x.secret?' [UNRELEASED]':'')+(x.about?': '+clip(x.about,200):'')+(known?' ('+known+')':'')+(x.lines?.length?' (words so far: '+clip(x.lines.join(' / '),240)+')':''))
+   out.push('- "'+x.t+'" by '+x.by.join(' & ')+(x.starter?(x.out?' [OUT'+([x.album,x.year].some(Boolean)?': '+[x.album,x.year].filter(Boolean).join(', '):'')+']':' [UNRELEASED]'):x.secret?' [UNRELEASED]':'')+(x.about?': '+clip(x.about,200):'')+(known?' ('+known+')':'')+(x.lines?.length?' (words so far: '+clip(x.lines.join(' / '),240)+')':''))
   }
  }
  if(c.project)out.push(projectText(c.project,personaName(),cb))
@@ -221,7 +246,8 @@ export function storyText(lib,songs,s,cb={},cast=null){
   out.push('If this world has no recordings, these are songs people perform, remember or write down.')
   if(cb.surfaces||cb.fame)out.push('Press pages, posts and chat panels that discuss this music use these titles. Critics and fans may be wrong about what a song means.')
  }
- if(cast)out.push(castText(lib,songs,cast,s,cb))
+ if(cast?.people.length)out.push(castText(lib,songs,cast,s,cb))
+ if(cast?.career)out.push(careerText(cast,s,cb))
  if(s.cards){
   const rules=['SONG CARDS. When music itself becomes an event in the scene, write one marker on its own line. The Resonance extension draws it as a card. Plain text, no HTML, no code fence.',
    '[Resonance: Artist — Song title] when a song starts, on a stereo or on a stage',
@@ -262,7 +288,7 @@ export function sync(lib,songs,now){
 
 // ───────────────────────────── markers in messages ─────────────────────────────
 
-const MARKER=/\[Resonance(?:[ \t]+(lyric|set|new|heard|knows))?:[ \t]*([^\]\n]{1,900})\]/gi
+const MARKER=/\[Resonance(?:[ \t]+(lyric|set|new|heard|knows|career))?:[ \t]*([^\]\n]{1,900})\]/gi
 const JOB='(?:co-?\\s?)?(?:produced|written|engineered|recorded|tracked|mixed|mastered|arranged|composed|programmed|remixed)|(?:additional |backing |lead )?(?:production|vocals|harmonies|guitars?|bass|drums|keys|piano|synths|strings|lyrics|beat)'
 const CREDIT=new RegExp('^((?:'+JOB+')(?:\\s*(?:,|and|&)\\s*(?:'+JOB+'))*)\\s+by\\s+(.+)$','i')
 function read(kind,body){
@@ -286,6 +312,10 @@ function read(kind,body){
    else about.push(field)
   }
   return {...card,about:about.join(' — ')}
+ }
+ if(kind==='career'){
+  const [what,...detail]=after.split(/\s+[—–]\s+/)
+  return what?{kind,title:what.trim(),who:first,detail:detail.join(', ').trim()}:null
  }
  if(kind==='heard'||kind==='knows')return rest?{kind,title:bare(first),who:rest}:null
  if(!items().length)return null

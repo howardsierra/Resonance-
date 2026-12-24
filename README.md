@@ -1,4 +1,4 @@
-# Resonance · 0.3.2 (Native)
+# Resonance · 0.4.0 (Native)
 
 A music library and player inside SillyTavern, for musician RPs and anything else with a soundtrack. It comes with the Afterimage sampler as its first artist. No iframe, server plugin or preset edits.
 
@@ -26,6 +26,19 @@ The songs are collected from this chat's markers, so they stay canon, and a swip
 
 If a card has no credit, it asks whose it is. Tap Add to library to keep a song beyond this chat.
 
+**Starter catalog** has the sidecar write a few past songs and some history for each musician, from their descriptions. You review them, then keep them for this chat, or keep the songs for every chat.
+
+**Career events** lets releases, charts, reviews, tours, awards and setbacks happen, and remembers them. **What happens next?** suggests three. The one you choose goes into your message box, for you to send or not.
+
+## Sidecar
+The sidecar is the model that writes for Resonance outside the chat. Set it in Story or Studio, and change it at any time there or with `/res-sidecar profile name`:
+* **Same as the chat**
+* **Any Connection Manager profile**
+* **My own endpoint**: any OpenAI-compatible address, with its own key and model. The key is saved unencrypted in this browser only and left out of backups. It is sent to that address through your SillyTavern server. Your saved SillyTavern keys are never sent to it.
+
+It writes back catalogs, career ideas and commentary when you ask. **Let the sidecar take notes** is off until you turn it on for a chat: it then reads each new reply, with the message before it and the songs and events so far, and records songs and events the story's model did not mark. That is one extra request per reply.
+
+## Markers
 The narrator can write these markers, and so can you. Each is drawn as a card, and stays as plain text in the saved chat:
 
 | Marker | Card |
@@ -35,6 +48,7 @@ The narrator can write these markers, and so can you. Each is drawn as a card, a
 | `[Resonance set: Venue — Song / Song]` | Plays the set in order |
 | `[Resonance new: Song title — what it is — about Name — by Artist]` | Adds it as an unreleased song. Everything after the title is optional. Credits such as `produced by Name` or `co-written by Name` go before `by Artist` |
 | `[Resonance heard: Song title — Name]` | Records who has heard it |
+| `[Resonance career: Name — what happened — detail]` | Records a career event |
 | `[Resonance knows: Song title — Name]` | Records who knows what it is about |
 
 **Let the scene start and change the music** plays a song by itself when a new reply starts one you have a recording of.
@@ -50,10 +64,10 @@ Resonance works with any preset, and reads which CALLBOARD modules are lit befor
 Nothing in CALLBOARD needs to change. The CALLBOARD Suite extension is not required.
 
 ## Commentary Studio
-Liner notes → Open director’s edition. Choose a SillyTavern Connection Manager profile and review the outgoing text before generating. The provider may charge for generation. Every draft waits for you to approve or reject it.
+Liner notes → Open director’s edition. It writes with the sidecar, or a connection profile you choose for that song. Review the outgoing text before generating. The provider may charge for generation. Every draft waits for you to approve or reject it.
 
 ## Slash commands
-`/resonance` · `/res-play title` · `/res-pause` · `/res-next` · `/res-now`
+`/resonance` · `/res-play title` · `/res-pause` · `/res-next` · `/res-sidecar profile name` · `/res-now`
 
 ## Tests
 Run `node test.mjs`. DOM, media decoding, IndexedDB and Connection Manager are simulated. Set SAMPLER_DIR to an extracted Afterimage directory with trailing slash to use real files.

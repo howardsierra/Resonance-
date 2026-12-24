@@ -155,6 +155,35 @@ const work=storyText(lib,songs,{...on,artists:[]},{},{people:[remy],songs:[made]
 assert(work.includes('Kai Moreau works on Remy\'s project, "Saltwater". Role: producer.')&&work.includes('produced and mixed by Kai Moreau')&&work.includes('Offer options and wait'))
 assert(storyText(lib,songs,on,{impersonate:true},{people:[remy],songs:[],facts:new Map(),project:projectOf({...deal,projectLead:'both'})}).includes('as equals'))
 assert.equal(projectOf({...deal,project:false}),null);SillyTavern.getContext=context
+// Sidecar, back catalog, careers and notes
+const {endpoint,readJson,ask,setSidecar,label}=await import('./sidecar.js')
+const {readCatalog,readIdeas,eventMarker,readNotes}=await import('./career.js')
+assert.equal(endpoint(' https://a.test/v1/chat/completions/ '),'https://a.test/v1');assert.throws(()=>endpoint('javascript:1'));assert.throws(()=>endpoint(''))
+assert.deepEqual(readJson('Sure!\n```json\n{"a":1}\n```'),{a:1});assert.throws(()=>readJson('{"a":'))
+{
+ const base=SillyTavern.getContext,calls=[]
+ SillyTavern.getContext=()=>({...base(),getRequestHeaders:()=>({}),generateRaw:async x=>{calls.push(x);return '<think>x</think>hi'}})
+ globalThis.fetch=async(url,o)=>{calls.push(JSON.parse(o.body));return {ok:true,json:async()=>({choices:[{message:{content:'yo'}}]})}}
+ assert.equal(await ask([{role:'system',content:'s'},{role:'user',content:'u'}]),'hi');assert.equal(calls[0].systemPrompt,'s')
+ setSidecar({mode:'custom',url:'https://a.test/v1/',key:'K',model:'m'})
+ assert.equal(await ask([{role:'user',content:'u'}]),'yo');assert.equal(label(),'m')
+ assert.equal(calls[1].reverse_proxy,'https://a.test/v1');assert.equal(calls[1].proxy_password,'K')
+ assert.notEqual(calls[1].chat_completion_source,'custom','the custom source would send the saved Custom key to this address')
+ setSidecar({mode:'chat',url:'',key:'',model:''});SillyTavern.getContext=base
+}
+const drafted=readCatalog({songs:[{by:'kai',title:'Salt <b>|[x]',album:'EP',about:'home',released:false},{by:'Stranger',title:'No'},{by:'Remy',title:''}],history:[{who:'Kai',what:'Dropped by a label'},{who:'X',what:'no'}]},['Remy','Kai Moreau'])
+assert.deepEqual(drafted.songs.map(x=>[x.t,x.by,x.out]),[['Salt b x',['Kai Moreau'],false]]);assert.equal(drafted.events.length,1);assert.throws(()=>readCatalog({},['Remy']))
+const idea=readIdeas({events:[{who:'Remy',what:'Charts — at 40',detail:'low'},{who:'Remy'}]},['Remy'])
+assert.equal(eventMarker(idea[0]),'[Resonance career: Remy — Charts, at 40 — low]')
+assert.equal(readNotes('ok\n[Resonance new: A — b — by Remy]\n[Resonance set: X — y]\nNONE'),'[Resonance new: A — b — by Remy]')
+{
+ const cast=[{name:'Remy',user:true}],starter={songs:[{t:'Old',by:['Remy'],album:'EP',year:'2001',about:'youth',subject:'',out:true}],events:[{who:['Remy'],what:'Signed',detail:''}]}
+ const found=castSongs([{mes:'[Resonance career: Remy — Number 40 — first week]',extra:{resonance:'[Resonance new: Noted — quiet — by Remy]\n[Resonance career: Remy — Number 40 — again]'}},{mes:'[Resonance career: Afterimage — Tour cancelled]\n[Resonance career: Nobody — x]'}],cast,[],[],{artists:['Afterimage'],starter})
+ assert.deepEqual(found.songs.map(x=>x.t),['Old','Noted']);assert.deepEqual(found.events.map(x=>x.what),['Signed','Number 40','Tour cancelled'])
+ const text=storyText(lib,songs,{...on,artists:[]},{},{people:cast,...found,career:true})
+ assert(text.includes('"Old" by Remy [OUT: EP, 2001]: youth')&&text.includes('- Remy: Number 40 (first week)')&&text.includes('up to the user'))
+ assert(storyText(lib,songs,on,{},{people:[],...castSongs([],[],[],[],{artists:['Afterimage']}),career:true}).includes('CAREERS KEEP MOVING'))
+}
 const solo={...on,artists:[]},meText=storyText(lib,songs,solo,{},{people:both,...read(chat)})
 assert(meText.includes('Remy and Kai Moreau ARE MUSICIANS')&&meText.includes('SEPARATE VOICES')&&meText.includes('stays with the user')&&!meText.includes('Afterimage'))
 assert(meText.includes('"Ash" by Remy: out as a single (about Kai Moreau; heard by Kai Moreau; who it is about is known to Kai Moreau) (words so far: one / two)'))

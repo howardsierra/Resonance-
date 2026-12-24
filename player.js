@@ -1,8 +1,10 @@
-import {shell} from './shell.js?v=0.3.2'
+import {shell} from './shell.js?v=0.4.0'
 import {library} from './storage.js'
-import {formats,profiles,requestText,generate} from './commentary.js?v=0.3.2'
-import {catalog,clean,readLibrary,writeLibrary,artistOf,describe,songList,findSong,plain,drawnCover,newId,AFTERIMAGE,NOTES_KEY} from './library.js?v=0.3.2'
-import {story,setStory,hasChat,callboard,storyText,nowText,cast,people,writers,personaName,characterNames} from './story.js?v=0.3.2'
+import {formats,requestText} from './commentary.js?v=0.4.0'
+import {sidecar,setSidecar,label,profiles,models,ask,readJson} from './sidecar.js?v=0.4.0'
+import {catalogRequest,readCatalog,ideasRequest,readIdeas,eventMarker} from './career.js?v=0.4.0'
+import {catalog,clean,readLibrary,writeLibrary,artistOf,describe,songList,findSong,plain,drawnCover,newId,AFTERIMAGE,NOTES_KEY} from './library.js?v=0.4.0'
+import {story,setStory,hasChat,callboard,storyText,nowText,cast,people,writers,personaName,characterNames} from './story.js?v=0.4.0'
 
 export function createPlayer(onClose,onChange=()=>{}){
 const host=document.createElement('div')
@@ -81,7 +83,7 @@ if(page=='Album')h=artistBar()+hero(sampler?1:own[0]??k,who+(sampler?'　/　Vol
 if(page=='Artist')h=artistPage(hero,listen)
 if(page=='Player')h='<div class=split>'+cover+'<div><em>Now playing'+(s.m?'　/　'+esc(s.m):'')+'</em><h1>'+t+'</h1><p>'+who+'　·　'+esc(s.album)+'</p>'+(s.about?'<p>'+esc(s.about)+'</p>':'')+'<div class=tools>'+play+btn('Lyrics','Lyrics')+btn('Liner notes','Notes')+'</div></div></div>'+(related.length?'<h2>Compare recordings</h2>'+rows(related):'')+'<h2>Up next</h2>'+rows(upNext())
 if(page=='Notes')h='<em>Digital booklet　/　'+String(k+1).padStart(2,'0')+'</em><div class=tools>'+choose+B(mode?'View public edition':'Open director’s edition','edition')+'</div><div class=split>'+cover+'<div><h1>'+t+'</h1><p>'+who+(s.m?'　·　'+esc(s.m):'')+'</p><div class=tools>'+play+btn('Lyrics','Lyrics')+'</div><blockquote>'+({4:'Two strangers leave the dance floor. Where does the song leave them?',11:'What does the second take give away about that night?',2:'What happens to a prayer when the god who hears it is dying?',8:'Listen for what survives the move from studio to stage.',1:'Three takes made the archive. Which one tells the most convincing story?'}[k]||'What catches your ear on a second listen?')+'</blockquote><em>Listening prompt</em></div></div><article><em>'+(mode?'Director’s notes · local':'Listener notes')+'</em><p>'+esc(d[mode?'priv':'pub']||'')+'</p><textarea id=note placeholder="Add commentary, credits or an annotation…"></textarea><div class=tools>'+B('Save note','storeNote()','hot')+B('Insert timestamp','markNote()')+'</div></article><small>Original file · '+esc(s.v)+'</small>'+(related.length?'<h2>Compare recordings</h2>'+rows(related):'')
-if(page=='Studio')h='<em>Creator studio</em><h1>Recordings</h1>'+importPanel()+batchPanel()+'<h2>Track editor</h2>'+choose+songEditor()+'<div class=tools>'+btn('Lyrics','Lyrics')+btn('Edit booklet','Notes')+'</div><small>Lyrics and notes save in this browser. Export a backup before switching devices.</small><div class=tools>'+B('Export backup','backup')+'</div><label>Restore a backup<input id=restoreFile type=file aria-label="Restore a backup" style="display:block;width:100%;padding:12px 0"></label>'+album()
+if(page=='Studio')h='<em>Creator studio</em><h1>Recordings</h1>'+importPanel()+batchPanel()+'<h2>Track editor</h2>'+choose+songEditor()+'<div class=tools>'+btn('Lyrics','Lyrics')+btn('Edit booklet','Notes')+'</div>'+sidecarCard()+'<small>Lyrics and notes save in this browser. Export a backup before switching devices.</small><div class=tools>'+B('Export backup','backup')+'</div><label>Restore a backup<input id=restoreFile type=file aria-label="Restore a backup" style="display:block;width:100%;padding:12px 0"></label>'+album()
 if(page=='Lyrics')h='<div class=tools>'+choose+play+'</div><em>Lyrics　/　'+who+'</em><h1>'+t+'</h1><details '+(!d.lines.length||drafts.has(s.v)?'open':'')+'><summary>'+(d.lines.length?'Edit lyrics':'Add lyrics')+'</summary><input id=lyricFile type=file aria-label="Import TXT or LRC"><textarea id=words placeholder="Paste lyrics here. Blank lines separate verses."></textarea><div class=tools>'+B('Save lyrics','saveLyrics()','hot')+B('Cancel','cancelLyrics')+'</div></details><div id=lines>'+esc(d.lines.join('\n'))+'</div>'+(d.lines.length?B('Export TXT','exportText()')+B('Annotate a line','annotate')+lineChooser(d):'')
 if(page==='Story')h=storyPage()
 if(page==='Notes')h+=booklet(d)
@@ -93,6 +95,8 @@ if($('restoreFile'))$('restoreFile').onchange=e=>restoreBackup(e.target.files[0]
 if($('artistImage'))$('artistImage').onchange=e=>setPicture(e.target.files[0])
 if($('importArtist'))$('importArtist').onchange=e=>{importTo=e.target.value}
 main.querySelectorAll('[data-story]').forEach(el=>el.onchange=()=>changeStory(el))
+main.querySelectorAll('[data-side]').forEach(el=>el.onchange=()=>changeSidecar(el))
+main.querySelectorAll('[data-draft]').forEach(el=>el.onchange=()=>{const [kind,i]=el.dataset.draft.split(':');draftCatalog[kind][i].skip=!el.checked})
 if($('batchFiles')){
  $('batchFiles').onchange=e=>scanLyrics(Array.from(e.target.files))
  $('useCues').onchange=e=>{cues=e.target.checked}
@@ -299,7 +303,7 @@ function booklet(d){
  const cards=(d.entries||[]).map((x,i)=>x.private&&!mode?'':'<article><em>'+esc(x.format)+' · '+(x.private?'Private':'Public')+'</em><h2>'+esc(x.speaker)+'</h2><small>'+esc(x.freedom)+'</small>'+(x.selection?'<blockquote>'+esc(x.selection)+'</blockquote>':'')+'<p>'+esc(x.text)+'</p>'+B('Remove','remove:'+i)+'</article>').join('')
  if(!mode)return cards+'<p>Open the director’s edition to draft commentary and review annotations.</p>'
  return cards+'<article id=commentary><em>Director’s edition</em><h2>Commentary Studio</h2>'+
- select('Connection profile','profile',[['','Choose a profile'],...profiles().map(p=>[p.id,p.name])])+
+ select('Write with','profile',[['','Sidecar: '+label()],...profiles().map(p=>[p.id,p.name])])+
  select('Perspective','format',formats)+field('Speaker or byline','speaker')+
  select('Tone','tone',['Candid','Technical','Reflective','Funny','Intimate','Editorial'])+
  select('Length','length',['Two sentences','One paragraph','Three paragraphs'])+
@@ -307,7 +311,7 @@ function booklet(d){
  select('Creative freedom','freedom',['Only supplied facts','Interpretation allowed','Proposed headcanon'])+
  field('Facts and listening notes','facts')+field('Selected lyric or motif','selection')+field('Direction','direction')+
  '<label><input type=checkbox data-field=include '+(f.include?'checked':'')+'> Include saved lyrics</label>'+
- '<small>Only the text below goes to your configured provider. Audio, other notes and chats stay out. Drafts stay local until you export them.</small><details><summary>Inspect outgoing prompt</summary><pre id=preview></pre></details>'+
+ '<small>Only the text below goes to the model you choose. Audio, other notes and chats stay out. Drafts stay local until you export them.</small><details><summary>Inspect outgoing prompt</summary><pre id=preview></pre></details>'+
  (jobs.has(d)?'<p>Drafting…</p>':B(d.pending?'Regenerate draft':'Generate draft','generate','hot'))+
  (d.pending?'<h2>Review draft</h2><small>'+esc(d.pending.format+' · '+d.pending.audience+' · '+d.pending.freedom)+'</small><textarea id=review>'+esc(d.pending.text)+'</textarea><div class=tools>'+B('Approve entry','approve','hot')+B('Reject','reject')+'</div>':'')+'</article>'
 }
@@ -325,11 +329,11 @@ function wireBook(d,s){
 async function draft(){
  const d=data(),s=song(),f={...settings(d)}
  if(jobs.has(d))return
- if(!profiles().some(p=>p.id===f.profile))return msg('Choose a connection profile first.')
+ if(f.profile&&!profiles().some(p=>p.id===f.profile))return msg('That profile is gone. Choose another.')
  if(d.pending&&!confirm('Replace this draft if generation succeeds?'))return
  jobs.add(d);draw()
  try{
-  const text=await generate(f.profile,requestText(s,f,d.lines.join('\n'),artist(s)))
+  const text=await ask(requestText(s,f,d.lines.join('\n'),artist(s)),900,f.profile?{mode:'profile',profile:f.profile}:undefined)
   d.pending={selection:f.selection,format:f.format,speaker:f.speaker,freedom:f.freedom,audience:f.audience,private:f.audience!=='Public'||f.format==='Private reflection',text}
   save();msg('Draft ready for '+s.t)
  }catch(err){msg(err.message)}
@@ -375,15 +379,17 @@ function playSet(random){
  pick(ready[random?Math.floor(Math.random()*ready.length):0],'Album',true)
 }
 const safe=s=>s.replace(/[\[\]<>{}\r\n]/g,'')
-function share(){
+// Puts a marker in the message box. The user decides whether to send it.
+function compose(marker){
  const input=document.getElementById('send_textarea')
  if(!input||input.disabled)return msg('Open a SillyTavern chat first.')
- const marker='[Resonance: '+safe(artist().name)+' — '+safe(song().t)+']'
-
  input.value+=(input.value?'\n':'')+marker
  input.dispatchEvent(new Event('input',{bubbles:true}))
  panel.close()
  input.focus()
+}
+function share(){
+ compose('[Resonance: '+safe(artist().name)+' — '+safe(song().t)+']')
 }
 // ───────────── artists and song details ─────────────
 let importTo='',viewing=null
@@ -505,13 +511,106 @@ async function restoreBackup(file){
 
 // ───────────── story ─────────────
 const nowPlaying=()=>({song:song(),artist:artist().name,playing:!a.paused&&Boolean(song().src),lines:D[song().v]?.lines||[]})
+// ───────────── sidecar ─────────────
+let modelList=[],testing=''
+function sidecarChoice(){
+ const s=sidecar(),now=s.mode==='profile'?'p:'+s.profile:s.mode
+ return '<select data-side=choice aria-label="Sidecar model">'+[['chat','Same as the chat'],...profiles().map(p=>['p:'+p.id,'Profile: '+p.name]),['custom','My own endpoint…']].map(([v,l])=>'<option value="'+esc(v)+'" '+(v===now?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select>'
+}
+function sidecarCard(s){
+ const now=sidecar()
+ return '<article id=sidecar><h2>Sidecar</h2><p>The model that writes back catalogs, career ideas, notes and commentary. Change it whenever you like. Your chat keeps its own model.</p><label>Write with'+sidecarChoice()+'</label>'+
+ (now.mode==='custom'?'<label>Address<input type=text data-side=url value="'+esc(now.url)+'" placeholder="https://api.example.com/v1" autocapitalize=off autocorrect=off spellcheck=false></label>'+
+ '<label>API key<input type=password data-side=key value="'+esc(now.key)+'" placeholder="Leave empty if it needs none" autocomplete=off></label>'+
+ '<label>Model<input type=text data-side=model value="'+esc(now.model)+'" list=models placeholder="Model name" autocapitalize=off autocorrect=off spellcheck=false></label><datalist id=models>'+modelList.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>'+
+ '<small>Any OpenAI-compatible address works. The key is saved unencrypted in this browser only, goes to this address through your SillyTavern server, and is left out of backups.</small>':'')+
+ '<div class=tools>'+(now.mode==='custom'?B('Load models','loadModels'):'')+B(testing||'Test','testSidecar')+'</div>'+
+ (s?'<label class=switch><span>Let the sidecar take notes<small>After each reply it writes down new songs, lyrics, who heard what and career news, even when the story’s model forgets the cards. One extra request per reply.</small></span><input type=checkbox data-story=keeper '+(s.keeper?'checked':'')+'></label>':'')+'</article>'
+}
+function changeSidecar(el){
+ const field=el.dataset.side,value=el.value.trim()
+ const patch=field!=='choice'?{[field]:value}:value.startsWith('p:')?{mode:'profile',profile:value.slice(2)}:{mode:value}
+ if(!setSidecar(patch))msg('Browser storage is full. This lasts until you reload.')
+ if(field==='choice'||field==='url')modelList=[]
+ if(field==='choice')draw()
+}
+async function loadModels(){
+ try{modelList=await models();msg(modelList.length?modelList.length+' models. Tap the Model box to choose.':'This endpoint does not list its models. Type the name.')}
+ catch(err){msg(err.message)}
+ if(page==='Story'||page==='Studio')draw()
+}
+async function testSidecar(){
+ if(testing)return
+ testing='Testing…';draw()
+ try{await ask([{role:'system',content:'Reply with the single word OK.'},{role:'user',content:'Ready?'}],300);msg('It works: '+label())}
+ catch(err){msg(err.message)}
+ finally{testing='';draw()}
+}
+
+// ───────────── back catalog and career ideas ─────────────
+let writing='',draftCatalog=null,ideas=null
+const chatId=()=>globalThis.SillyTavern?.getContext?.()?.getCurrentChatId?.()
+/** Runs one sidecar job. The result is dropped if the user has moved to another chat. */
+async function write(kind,run){
+ if(writing)return msg('Still writing. One moment.')
+ const at=chatId()
+ writing=kind;draw()
+ try{const done=await run();if(chatId()===at)done();else msg('The chat changed, so the draft was dropped.')}
+ catch(err){msg(err.message)}
+ finally{writing='';draw()}
+}
+const writeCatalog=()=>write('catalog',async()=>{
+ const names=people().map(x=>x.name),found=readCatalog(readJson(await ask(catalogRequest(cast(lib,T)),4000)),names),chat=chatId()
+ return ()=>{draftCatalog={...found,chat}}
+})
+const writeIdeas=()=>write('ideas',async()=>{
+ const own=lib.artists.filter(a=>story().artists.includes(a.id)),names=[...people().map(x=>x.name),...own.map(a=>a.name)]
+ if(!names.length)throw Error('Switch on a musician or choose an artist first.')
+ const found=readIdeas(readJson(await ask(ideasRequest(cast(lib,T),own),2500)),names),chat=chatId()
+ return ()=>{ideas={events:found,chat}}
+})
+function catalogPanel(who){
+ const s=story(),draft=draftCatalog?.chat===chatId()?draftCatalog:null
+ const row=(kind,x,i,title,detail)=>'<label class=switch><span>'+esc(title)+'<small>'+esc(detail)+'</small></span><input type=checkbox data-draft="'+kind+':'+i+'" '+(x.skip?'':'checked')+'></label>'
+ if(draft)return '<h2>Review the back catalog</h2><p>Switch off anything that does not fit.</p>'+
+  draft.songs.map((x,i)=>row('songs',x,i,x.t,'by '+x.by.join(' & ')+[x.album,x.year].filter(Boolean).map(y=>' · '+y).join('')+(x.out?'':' · unreleased')+(x.about?' · '+x.about:'')+(x.subject?' · about '+x.subject:''))).join('')+
+  (draft.events.length?'<em>History</em>'+draft.events.map((x,i)=>row('events',x,i,x.what,x.who.join(' & ')+(x.detail?' · '+x.detail:''))).join(''):'')+
+  '<div class=tools>'+B('Keep in this chat','keepCatalog','hot')+B('Keep songs for every chat','keepCatalogAll')+B('Write again','writeCatalog')+B('Discard','dropCatalog')+'</div>'
+ return '<div class=tools>'+(writing==='catalog'?'<small>Writing songs…</small>':B(s.starter?.songs?.length?'Write more past songs':'Write a starter catalog','writeCatalog'))+'</div><small>Sends their descriptions, the scenario and their songs so far to '+esc(label())+'. You review everything first.</small>'
+}
+function keepCatalog(everywhere){
+ const draft=draftCatalog,s=story()
+ if(!draft||draft.chat!==chatId())return
+ const pickKept=list=>list.filter(x=>!x.skip).map(({skip,...x})=>x),old=s.starter||{songs:[],events:[]}
+ const songs=pickKept(draft.songs),events=pickKept(draft.events)
+ if(everywhere)for(const x of songs){
+  const by=x.by.join(' & ')
+  if(findSong(T,lib,x.t,by)<0)addFromStory(x.t,[x.about,x.subject&&'about '+x.subject].filter(Boolean).join(' '),artistNamed(by),{album:[x.album,x.year].filter(Boolean).join(', '),secret:!x.out})
+ }
+ const fresh=everywhere?[]:songs.filter(x=>!old.songs.some(y=>plain(y.t)===plain(x.t)&&y.by.some(n=>x.by.includes(n))))
+ setStory({starter:{songs:[...old.songs,...fresh],events:[...old.events,...events]}})
+ draftCatalog=null;onChange();draw();msg('Kept '+songs.length+' songs.')
+}
+function dropStarter(kind,i){
+ const s=story(),starter={songs:[...s.starter?.songs||[]],events:[...s.starter?.events||[]]}
+ starter[kind].splice(i,1);setStory({starter});onChange();draw()
+}
+const starterAt=(kind,x)=>(story().starter?.[kind]||[]).findIndex(y=>y===x.starter||JSON.stringify(y)===JSON.stringify(x.starter))
+const removeStarter=(kind,x)=>x.starter?B('Remove','starter:'+kind+':'+starterAt(kind,x)):''
+function careerPanel(who){
+ const list=who?.events||[],found=ideas?.chat===chatId()?ideas.events:null
+ return (list.length?'<div class=timeline>'+list.slice().reverse().map(x=>'<div><b>'+esc(x.what)+'</b><small>'+esc(x.who.join(' & '))+(x.detail?' · '+esc(x.detail):'')+'</small>'+removeStarter('events',x)+'</div>').join('')+'</div>':'<small>Nothing yet.</small>')+
+ (found?'<h2>What could happen next</h2><div class=songs>'+found.map((x,i)=>'<div class=sheet><b>'+esc(x.what)+'</b><small>'+esc(x.who.join(' & '))+'</small><p>'+esc(x.detail)+'</p>'+B('Put in my message','useIdea:'+i)+'</div>').join('')+'</div>':'')+
+ '<div class=tools>'+(writing==='ideas'?'<small>Thinking…</small>':B(found?'Other ideas':'What happens next?','writeIdeas'))+'</div><small>Sends their descriptions, songs, history and the last six messages to '+esc(label())+'.</small>'
+}
+
 function chatSong(x){
  const known=[...x.credits.map(c=>c.role[0].toUpperCase()+c.role.slice(1)+' by '+c.who.join(', ')),x.subject&&'About '+x.subject,x.heard.length&&'Heard by '+x.heard.join(', '),x.knows.length&&x.knows.join(', ')+(x.knows.length>1?' know':' knows')+' who it is about'].filter(Boolean)
- return '<div class=sheet><b>'+esc(x.t)+'</b><small>by '+esc(x.by.join(' & '))+'</small>'+(x.about?'<p>'+esc(x.about)+'</p>':'')+(x.lines.length?'<i>'+esc(x.lines.join('\n'))+'</i>':'')+(known.length?'<div class=chips>'+known.map(y=>'<span>'+esc(y)+'</span>').join('')+'</div>':'')+'</div>'
+ return '<div class=sheet><b>'+esc(x.t)+'</b><small>by '+esc(x.by.join(' & '))+(x.starter?[x.album,x.year].filter(Boolean).map(y=>' · '+esc(y)).join('')+(x.out?'':' · unreleased'):'')+'</small>'+(x.about?'<p>'+esc(x.about)+'</p>':'')+(x.lines.length?'<i>'+esc(x.lines.join('\n'))+'</i>':'')+(known.length?'<div class=chips>'+known.map(y=>'<span>'+esc(y)+'</span>').join('')+'</div>':'')+removeStarter('songs',x)+'</div>'
 }
 function storyPage(){
  const head='<em>Story</em><h1>Music in this chat</h1>'
- if(!hasChat())return head+'<p>Open a chat, then come back here to bring your artists into the story.</p>'
+ if(!hasChat())return head+'<p>Open a chat, then come back here to bring your artists into the story.</p>'+sidecarCard()
  const s=story(),cb=callboard(),who=cast(lib,T,s)
  const box=(key,label,hint)=>'<label class=switch><span>'+label+'<small>'+hint+'</small></span><input type=checkbox data-story="'+key+'" '+(s[key]?'checked':'')+'></label>'
  const text=[storyText(lib,T,s,cb,who),nowText(lib,s,nowPlaying())].filter(Boolean).join('\n\n')
@@ -521,8 +620,8 @@ function storyPage(){
  box('persona','Use current persona',esc(personaName()||'Your persona')+' is a musician.')+
  box('char',characterNames().length>1?'Use the characters in this group':'Use current character',esc(characterNames().join(', ')||'The character')+(characterNames().length>1?' are musicians.':' is a musician.'))+
  '<p>The AI works from each description and makes up their songs and lyrics. Nothing to upload.</p>'+
- (who?(who.songs.length?'<em>Songs so far in this chat</em>'+'<div class=songs>'+who.songs.map(chatSong).join('')+'</div>':'<small>Songs show up here as the story creates them.</small>')+(s.cards?'':'<small>Turn on Song cards below so the songs are remembered.</small>'):'')+'</article>'+
- (who&&characterNames().length?'<article><h2>Working together</h2>'+box('project','They are making music together','For a producer, co-writer, engineer, player, or an equal partner.')+
+ (who?.people.length?(who.songs.length?'<em>Songs so far in this chat</em>'+'<div class=songs>'+who.songs.map(chatSong).join('')+'</div>':'<small>Songs show up here as the story creates them.</small>')+catalogPanel(who)+(s.cards||s.keeper?'':'<small>Turn on Song cards or note-taking below so the songs are remembered.</small>'):'')+'</article>'+
+ (who?.people.length&&characterNames().length?'<article><h2>Working together</h2>'+box('project','They are making music together','For a producer, co-writer, engineer, player, or an equal partner.')+
  (s.project?'<label>Whose project is it?<select data-story=projectLead>'+[['user',personaName()||'You'],['char',characterNames().join(' & ')],['both','Both of us']].map(([v,l])=>'<option value='+v+' '+(s.projectLead===v?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>'+
  '<label>'+(s.projectLead==='both'?'Who does what (optional)':'What '+esc(s.projectLead==='char'?personaName()||'you':characterNames().join(' & '))+(s.projectLead==='user'&&characterNames().length>1?' do':' does')+' on it (optional)')+'<input type=text data-story=projectRoles value="'+esc(s.projectRoles)+'" placeholder="Producer and co-writer"></label>'+
  '<label>Project title (optional)<input type=text data-story=projectTitle value="'+esc(s.projectTitle)+'" placeholder="Album, EP or single"></label><small>Leave these empty and the AI works them out from your descriptions and the story.</small>':'')+'</article>':'')+
@@ -532,6 +631,7 @@ function storyPage(){
  (s.hear==='scene'?box('lyrics','Share the lyrics of the song that is playing','Only that song, only while it plays.'):'')+
  box('cards','Song cards','The story can start a song, write lyrics, post a set list or create a new song as a card in the chat.')+
  (s.cards?box('follow','Let the scene start and change the music','When a new reply plays a song you have a recording of, it starts by itself.'):'')+'</article>'+
+ '<article><h2>Careers</h2>'+box('career','Career events','Releases, charts, reviews, tours, awards and setbacks happen as the story goes, and are remembered.')+(s.career?careerPanel(who):'')+'</article>'+sidecarCard(s)+
  '<article><h2>CALLBOARD</h2><p>'+(cb.live?'Loaded. Song cards follow its rules'+[cb.cue&&'get a STANDBY cue',cb.program&&'appear in the Program',(cb.surfaces||cb.fame)&&'share their titles with the press and feeds',cb.secrets&&'leave unreleased songs to Private Scenes'].filter(Boolean).map((x,i,all)=>(i===0?', ':i===all.length-1?' and ':', ')+x).join('')+'.':'Not the active preset. Everything here works without it.')+'</p></article>'+
  '<details id=reads><summary>What the AI reads · about '+Math.ceil(text.length/3.6)+' tokens</summary><pre>'+esc(text||'Nothing yet. Choose an artist or turn on song cards.')+'</pre></details>')
 }
@@ -539,6 +639,7 @@ function changeStory(el){
  const field=el.dataset.story,s=story()
  let value=el.type==='checkbox'?el.checked:el.value
  if(field==='artists')value=el.checked?[...new Set([...s.artists,el.value])]:s.artists.filter(x=>x!==el.value)
+ if(field==='keeper'&&value&&!confirm('After every reply in this chat, that reply, your message before it, and the songs and events so far go to '+label()+'. That is one extra request each time. Turn it on?'))return draw()
  const patch={[field]:value}
  if(field==='on'&&value&&!s.artists.length&&!s.persona&&!s.char)patch.artists=[song().artist]
  if(!setStory(patch))return msg('Open a chat first.')
@@ -546,6 +647,7 @@ function changeStory(el){
 }
 
 const actions={
+ loadModels,testSidecar,writeCatalog,writeIdeas,keepCatalog:()=>keepCatalog(false),keepCatalogAll:()=>keepCatalog(true),dropCatalog:()=>{draftCatalog=null;draw()},
  applyBatch,cancelBatch:()=>{batch=[];batchStatus='';draw()},
  share,
  annotate:()=>{choosing=!choosing;draw();if(choosing)main.querySelector('[data-action^="line:"]')?.scrollIntoView({block:'center'})},
@@ -572,6 +674,8 @@ ui.addEventListener('click',e=>{
   choosing=false;mode=true;save();go('Notes')
   $('commentary')?.scrollIntoView()
  }
+ if(/^starter:(songs|events):\d+$/.test(action)){const [,kind,i]=action.split(':');return dropStarter(kind,+i)}
+ if(/^useIdea:\d+$/.test(action)&&ideas)return compose(eventMarker(ideas.events[+action.slice(8)]))
  if(action.startsWith('artist:')){
   const id=action.slice(7),first=mine(id)[0]
   if(first===undefined){viewing=id;return go('Artist')}
@@ -656,9 +760,9 @@ function artistNamed(by){
  return id
 }
 // Leaves whatever is playing alone.
-function addFromStory(title,about,by){
+function addFromStory(title,about,by,extra={}){
  const v='song:'+newId('s')
- lib.songs[v]={t:title,about,custom:true,secret:true,artist:by||song().artist}
+ lib.songs[v]={t:title,about,custom:true,secret:true,artist:by||song().artist,...extra}
  lib=clean(lib);saveLibrary()
  return T.findIndex(x=>x.v===v)
 }
