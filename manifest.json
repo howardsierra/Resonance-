@@ -1,9 +1,9 @@
 {
   "display_name": "Resonance",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "author": "Sierra",
   "loading_order": 110,
   "requires": [],
   "optional": [],
-  "js": "index.js"
+  "js": "resonance-native-022.js"
 }
